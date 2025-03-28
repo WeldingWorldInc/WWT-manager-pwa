@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Status</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .containers-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: space-between;
+        }
+        .container {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            flex: 1;
+            min-width: 300px;
+            display: none; /* Hide by default */
+        }
+        .container.active {
+            display: block; /* Show only active container */
+        }
+        .nav-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+            padding-left: 0;
+            list-style: none;
+        }
+        .nav-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            margin-right: 5px;
+            border: 1px solid transparent;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        .nav-tab:hover {
+            background-color: #f0f0f0;
+        }
+        .nav-tab.active {
+            background-color: white;
+            border-color: #ddd;
+            border-bottom-color: white;
+            margin-bottom: -1px;
+            font-weight: bold;
+            color: #0066cc;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-weight: 500;
+        }
+        .progress-container {
+            margin-bottom: 40px;
+            position: relative;
+        }
+        .product-name {
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        .part-number {
+            display: block;
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+            margin-top: -5px;
+            margin-bottom: 10px;
+        }
+        .progress-bar {
+            height: 16px;
+            background-color: #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        .progress {
+            height: 100%;
+            border-radius: 8px;
+            transition: width 1.5s ease-in-out;
+            background: linear-gradient(to right, #4CAF50, #2196F3);
+        }
+        .status-points {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin-top: 5px;
+            flex-wrap: wrap;
+        }
+        .status-point {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 120px;
+            margin-bottom: 15px;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .status-point .timer {
+            font-size: 14px;
+            padding: 3px 6px;
+            margin: 3px auto;
+        }
+        
+        .worker-name {
+            font-size: 13px;
+            color: #444;
+            text-align: center;
+            margin-top: 2px;
+            font-style: italic;
+        }
+        .point {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .point.active {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .point.inactive {
+            background-color: #cccccc;
+            color: #666;
+        }
+        .point-label {
+            font-size: 14px;
+            text-align: center;
+        }
+        .add-button {
+            display: block;
+            width: 50px;
+            height: 50px;
+            margin: 20px auto;
+            background-color: #0066cc;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .add-button:hover {
+            background-color: #004c99;
+        }
+        .timer {
+            font-family: monospace;
+            background-color: #f0f0f0;
+            padding: 6px 16px;
+            border-radius: 8px;
+            margin: 10px auto;
+            font-size: 28px;
+            text-align: center;
+            display: block;
+            width: fit-content;
+            font-weight: bold;
+        }
+        .timer-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .timer-btn {
+            background-color: #0066cc;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .timer-btn:hover {
+            background-color: #004c99;
+        }
+        .edit-product {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: none;
+            border: none;
+            color: #0066cc;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .product-edit-panel {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+        .product-edit-panel.active {
+            display: block;
+        }
+        .edit-control {
+            margin-bottom: 10px;
+        }
+        .edit-control label {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 14px;
+        }
+        .edit-control input,
+        .edit-control select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Simple tab navigation -->
+    <div class="nav-tabs">
+        <div class="nav-tab active" onclick="showTab('container-1')">Tanks</div>
+        <div class="nav-tab" onclick="showTab('container-2')">Brackets</div>
+        <div class="nav-tab" onclick="showTab('container-3')">Leaning Post</div>
+    </div>
+    
+    <div class="containers-wrapper">
+        <!-- First Container -->
+        <div id="container-1" class="container active">
+            <h1>Tanks</h1>
+        
+            <div id="progress-bars-container">
+                <!-- Grady-White -->
+                <div class="progress-container">
+                    <div class="product-name">Grady-White</div>
+                    <div class="part-number">QB6836</div>
+                    <div class="progress-bar">
+                        <div class="progress" id="grady-progress" style="width: 0%"></div>
+                        <div class="progress-connector">
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                        </div>
+                    </div>
+                    <div class="status-points">
+                        <div class="status-point">
+                            <div class="point active">✓</div>
+                            <div class="point-label">Received</div>
+                            <div class="worker-name">Miguel Rodríguez</div>
+                            <span class="timer" data-id="timer-grady-1">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point active">✓</div>
+                            <div class="point-label">Folding</div>
+                            <div class="worker-name">Yanelis Díaz</div>
+                            <span class="timer" data-id="timer-grady-2">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Welding</div>
+                            <div class="worker-name">José Valdés</div>
+                            <span class="timer" data-id="timer-grady-3">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Painting</div>
+                            <div class="worker-name">Ana Fernández</div>
+                            <span class="timer" data-id="timer-grady-4">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Packaging</div>
+                            <div class="worker-name">Carlos Martínez</div>
+                            <span class="timer" data-id="timer-grady-5">00:00:00</span>
+                        </div>
+                    </div>
+                    <span class="timer" data-id="timer-1" style="display: none;">00:00:00</span>
+                    <button class="edit-product">Edit</button>
+                    <div class="product-edit-panel">
+                        <div class="edit-control">
+                            <label>Product Name:</label>
+                            <input type="text" class="product-name-input" value="Grady-White">
+                        </div>
+                        <div class="edit-control">
+                            <label>Part Number:</label>
+                            <input type="text" class="part-number-input" value="QB6836">
+                        </div>
+                        <div class="edit-control">
+                            <label>Progress (%):</label>
+                            <input type="number" class="progress-input" min="0" max="100" value="66">
+                        </div>
+                        <div class="edit-control">
+                            <label>Status:</label>
+                            <select class="status-select">
+                                <option value="1">Received</option>
+                                <option value="2" selected>Folding</option>
+                                <option value="3">Welding</option>
+                                <option value="4">Painting</option>
+                                <option value="5">Packaging</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        
+        <!-- Second Container -->
+        <div id="container-2" class="container">
+            <h1>Brackets</h1>
+            
+            <div id="progress-bars-container-2">
+                <!-- Mastercraft -->
+                <div class="progress-container">
+                    <div class="product-name">Mastercraft</div>
+                    <div class="part-number">SPY2184</div>
+                    <div class="progress-bar">
+                        <div class="progress" id="mastercraft-progress" style="width: 0%"></div>
+                        <div class="progress-connector">
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                        </div>
+                    </div>
+                    <div class="status-points">
+                        <div class="status-point">
+                            <div class="point active">✓</div>
+                            <div class="point-label">Water Jet</div>
+                            <div class="worker-name">Yuniel Hernández</div>
+                            <span class="timer" data-id="timer-master-1">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point active">✓</div>
+                            <div class="point-label">Welding</div>
+                            <div class="worker-name">María González</div>
+                            <span class="timer" data-id="timer-master-2">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Sanding</div>
+                            <div class="worker-name">Roberto Cruz</div>
+                            <span class="timer" data-id="timer-master-3">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Painting</div>
+                            <div class="worker-name">Lisbet García</div>
+                            <span class="timer" data-id="timer-master-4">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Packaging</div>
+                            <div class="worker-name">Alberto López</div>
+                            <span class="timer" data-id="timer-master-5">00:00:00</span>
+                        </div>
+                    </div>
+                    <span class="timer" data-id="timer-4" style="display: none;">00:00:00</span>
+                    <button class="edit-product">Edit</button>
+                    <div class="product-edit-panel">
+                        <div class="edit-control">
+                            <label>Product Name:</label>
+                            <input type="text" class="product-name-input" value="Mastercraft">
+                        </div>
+                        <div class="edit-control">
+                            <label>Part Number:</label>
+                            <input type="text" class="part-number-input" value="SPY2184">
+                        </div>
+                        <div class="edit-control">
+                            <label>Progress (%):</label>
+                            <input type="number" class="progress-input" min="0" max="100" value="66">
+                        </div>
+                        <div class="edit-control">
+                            <label>Status:</label>
+                            <select class="status-select">
+                                <option value="1">Water Jet</option>
+                                <option value="2" selected>Welding</option>
+                                <option value="3">Sanding</option>
+                                <option value="4">Painting</option>
+                                <option value="5">Packaging</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        
+        <!-- Third Container -->
+        <div id="container-3" class="container">
+            <h1>Leaning Post</h1>
+            
+            <div id="progress-bars-container-3">
+                <!-- Mako -->
+                <div class="progress-container">
+                    <div class="product-name">Mako</div>
+                    <div class="part-number">QB4006</div>
+                    <div class="progress-bar">
+                        <div class="progress" id="mako-progress" style="width: 0%"></div>
+                        <div class="progress-connector">
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                            <div class="connector-line"></div>
+                        </div>
+                    </div>
+                    <div class="status-points">
+                        <div class="status-point">
+                            <div class="point active">✓</div>
+                            <div class="point-label">Welding</div>
+                            <div class="worker-name">Ernesto Castro</div>
+                            <span class="timer" data-id="timer-mako-1">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Upholstery</div>
+                            <div class="worker-name">Dayana Torres</div>
+                            <span class="timer" data-id="timer-mako-2">00:00:00</span>
+                        </div>
+                        <div class="status-point">
+                            <div class="point inactive"></div>
+                            <div class="point-label">Packaging</div>
+                            <div class="worker-name">Raúl Sánchez</div>
+                            <span class="timer" data-id="timer-mako-3">00:00:00</span>
+                        </div>
+                    </div>
+                    <span class="timer" data-id="timer-7" style="display: none;">00:00:00</span>
+                    <button class="edit-product">Edit</button>
+                    <div class="product-edit-panel">
+                        <div class="edit-control">
+                            <label>Product Name:</label>
+                            <input type="text" class="product-name-input" value="Mako">
+                        </div>
+                        <div class="edit-control">
+                            <label>Part Number:</label>
+                            <input type="text" class="part-number-input" value="QB4006">
+                        </div>
+                        <div class="edit-control">
+                            <label>Progress (%):</label>
+                            <input type="number" class="progress-input" min="0" max="100" value="33">
+                        </div>
+                        <div class="edit-control">
+                            <label>Status:</label>
+                            <select class="status-select">
+                                <option value="1" selected>Welding</option>
+                                <option value="2">Upholstery</option>
+                                <option value="3">Packaging</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Simple function to show the selected tab
+        function showTab(tabId) {
+            // Hide all containers
+            document.querySelectorAll('.container').forEach(container => {
+                container.classList.remove('active');
+            });
+            
+            // Show the selected container
+            document.getElementById(tabId).classList.add('active');
+            
+            // Update tab styling
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Find the tab that was clicked and mark it as active
+            document.querySelectorAll('.nav-tab').forEach((tab, index) => {
+                if (tabId === 'container-' + (index + 1)) {
+                    tab.classList.add('active');
+                }
+            });
+        }
+        
+        // Initial bar count
+        let barCount = 3;
+        const timers = {};
+
+        // Set initial values for progress bars
+        window.onload = function() {
+            // Set initial progress values
+            setTimeout(function() {
+                animateProgress('grady-progress', 40); // 2/5 steps = 40%
+                animateProgress('mastercraft-progress', 40); // 2/5 steps = 40%
+                animateProgress('mako-progress', 33); // 1/3 steps = 33%
+            }, 500);
+
+            // Setup add buttons
+            const addBtn1 = document.getElementById('add-bar-button-1');
+            const addBtn2 = document.getElementById('add-bar-button-2');
+            const addBtn3 = document.getElementById('add-bar-button-3');
+            
+            if (addBtn1) {
+                addBtn1.addEventListener('click', function() {
+                    const container1 = document.getElementById('progress-bars-container');
+                    if (container1) {
+                        addNewProgressBar(container1, 'add-bar-button-1');
+                    }
+                });
+            }
+            
+            if (addBtn2) {
+                addBtn2.addEventListener('click', function() {
+                    const container2 = document.getElementById('progress-bars-container-2');
+                    if (container2) {
+                        addNewProgressBar(container2, 'add-bar-button-2');
+                    }
+                });
+            }
+            
+            if (addBtn3) {
+                addBtn3.addEventListener('click', function() {
+                    const container3 = document.getElementById('progress-bars-container-3');
+                    if (container3) {
+                        addNewProgressBar(container3, 'add-bar-button-3');
+                    }
+                });
+            }
+            
+            // Setup edit buttons
+            setupEditButtons();
+            
+            // Setup timers
+            setupTimers();
+        };
+        
+        function animateProgress(id, targetWidth) {
+            const element = document.getElementById(id);
+            if (element) {
+                element.style.width = targetWidth + '%';
+            }
+        }
+        
+        function setupEditButtons() {
+            document.querySelectorAll('.edit-product').forEach(button => {
+                button.addEventListener('click', function() {
+                    const panel = this.nextElementSibling;
+                    if (!panel) return;
+                    
+                    panel.classList.toggle('active');
+                    
+                    // Toggle button text
+                    this.textContent = panel.classList.contains('active') ? 'Close' : 'Edit';
+                });
+            });
+            
+            // Setup event listeners for edit panels
+            document.querySelectorAll('.product-edit-panel').forEach(panel => {
+                const container = panel.closest('.progress-container');
+                const nameInput = panel.querySelector('.product-name-input');
+                const progressInput = panel.querySelector('.progress-input');
+                const statusSelect = panel.querySelector('.status-select');
+                
+                nameInput.addEventListener('change', function() {
+                    container.querySelector('.product-name').textContent = this.value;
+                });
+                
+                progressInput.addEventListener('change', function() {
+                    const progressBar = container.querySelector('.progress');
+                    const value = Math.min(Math.max(parseInt(this.value) || 0, 0), 100);
+                    progressBar.style.width = value + '%';
+                    this.value = value;
+                });
+                
+                statusSelect.addEventListener('change', function() {
+                    const status = parseInt(this.value);
+                    const points = container.querySelectorAll('.point');
+                    const containerHeading = container.closest('.container').querySelector('h1').textContent;
+                    const isTankContainer = containerHeading === 'Tanks';
+                    const isBracketContainer = containerHeading === 'Brackets';
+                    const isLeaningPostContainer = containerHeading === 'Leaning Post';
+                    
+                    // Reset all points
+                    points.forEach(point => {
+                        point.classList.remove('active');
+                        point.classList.add('inactive');
+                        point.innerHTML = '';
+                    });
+                    
+                    // Set active points based on status
+                    for (let i = 0; i < status; i++) {
+                        if (i < points.length) {
+                            points[i].classList.remove('inactive');
+                            points[i].classList.add('active');
+                            points[i].innerHTML = '✓';
+                        }
+                    }
+                    
+                    // Update progress bar based on status
+                    const progressBar = container.querySelector('.progress');
+                    let progressValue = 0;
+                    
+                    if (isTankContainer || isBracketContainer) {
+                        // Calculate progress as percentage of completed steps
+                        progressValue = (status / 5) * 100;
+                    } else if (isLeaningPostContainer) {
+                        // Calculate progress as percentage of completed steps
+                        progressValue = (status / 3) * 100;
+                    }
+                    
+                    progressBar.style.width = progressValue + '%';
+                    progressInput.value = progressValue;
+                });
+            });
+        }
+
+        function addNewProgressBar(container, buttonId) {
+            if (!container) {
+                console.error("Container not found");
+                return;
+            }
+            
+            barCount++;
+            const containerElement = container.closest('.container');
+            
+            if (!containerElement) {
+                console.error("Parent container not found");
+                return;
+            }
+            
+            const containerHeading = containerElement.querySelector('h1').textContent;
+            
+            const isTankContainer = containerHeading === 'Tanks';
+            const isBracketContainer = containerHeading === 'Brackets';
+            const isLeaningPostContainer = containerHeading === 'Leaning Post';
+            const progressId = 'progress-' + barCount;
+            const timerId = 'timer-' + barCount;
+            
+            const progressBarElement = document.createElement('div');
+            progressBarElement.className = 'progress-container';
+            let statusPointsHTML = '';
+            
+            if (isTankContainer) {
+                statusPointsHTML = `
+                <div class="status-points">
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Received</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Folding</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Welding</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Painting</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Packaging</div>
+                    </div>
+                </div>`;
+            } else if (isBracketContainer) {
+                statusPointsHTML = `
+                <div class="status-points">
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Water Jet</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Welding</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Sanding</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Painting</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Packaging</div>
+                    </div>
+                </div>`;
+            } else if (isLeaningPostContainer) {
+                statusPointsHTML = `
+                <div class="status-points">
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Welding</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Upholstery</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Packaging</div>
+                    </div>
+                </div>`;
+            } else {
+                statusPointsHTML = `
+                <div class="status-points">
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Progress</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Received</div>
+                    </div>
+                    <div class="status-point">
+                        <div class="point inactive"></div>
+                        <div class="point-label">Done</div>
+                    </div>
+                </div>`;
+            }
+            
+            progressBarElement.innerHTML = `
+                <div class="product-name">New Product ${barCount}</div>
+                <div class="part-number">QB${Math.floor(1000 + Math.random() * 9000)}</div>
+                <div class="progress-bar">
+                    <div class="progress" id="${progressId}" style="width: 0%"></div>
+                </div>
+                ${statusPointsHTML}
+                <span class="timer" data-id="${timerId}">00:00:00</span>
+                <div class="timer-controls">
+                    <button class="timer-btn start-timer" data-id="${timerId}">Start</button>
+                    <button class="timer-btn reset-timer" data-id="${timerId}">Reset</button>
+                </div>
+                <button class="edit-product">Edit</button>
+                <div class="product-edit-panel">
+                    <div class="edit-control">
+                        <label>Product Name:</label>
+                        <input type="text" class="product-name-input" value="New Product ${barCount}">
+                    </div>
+                    <div class="edit-control">
+                        <label>Part Number:</label>
+                        <input type="text" class="part-number-input" value="QB${Math.floor(1000 + Math.random() * 9000)}">
+                    </div>
+                    <div class="edit-control">
+                        <label>Progress (%):</label>
+                        <input type="number" class="progress-input" min="0" max="100" value="0">
+                    </div>
+                    <div class="edit-control">
+                        <label>Status:</label>
+                        <select class="status-select">
+                            ${isTankContainer ? `
+                            <option value="1">Received</option>
+                            <option value="2">Folding</option>
+                            <option value="3">Welding</option>
+                            <option value="4">Painting</option>
+                            <option value="5">Packaging</option>
+                            ` : isBracketContainer ? `
+                            <option value="1">Water Jet</option>
+                            <option value="2">Welding</option>
+                            <option value="3">Sanding</option>
+                            <option value="4">Painting</option>
+                            <option value="5">Packaging</option>
+                            ` : isLeaningPostContainer ? `
+                            <option value="1">Welding</option>
+                            <option value="2">Upholstery</option>
+                            <option value="3">Packaging</option>
+                            ` : `
+                            <option value="1">Progress</option>
+                            <option value="2">Received</option>
+                            <option value="3">Done</option>
+                            `}
+                        </select>
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(progressBarElement);
+            
+            // Add event listener to the new edit button
+            const editButton = progressBarElement.querySelector('.edit-product');
+            editButton.addEventListener('click', function() {
+                const panel = this.nextElementSibling;
+                panel.classList.toggle('active');
+                this.textContent = panel.classList.contains('active') ? 'Close' : 'Edit';
+            });
+            
+            // Setup edit panel functionality
+            const panel = progressBarElement.querySelector('.product-edit-panel');
+            const nameInput = panel.querySelector('.product-name-input');
+            const progressInput = panel.querySelector('.progress-input');
+            const statusSelect = panel.querySelector('.status-select');
+            
+            nameInput.addEventListener('change', function() {
+                progressBarElement.querySelector('.product-name').textContent = this.value;
+            });
+            
+            progressInput.addEventListener('change', function() {
+                const progressBar = progressBarElement.querySelector('.progress');
+                const value = Math.min(Math.max(parseInt(this.value) || 0, 0), 100);
+                progressBar.style.width = value + '%';
+                this.value = value;
+            });
+            
+            statusSelect.addEventListener('change', function() {
+                const status = parseInt(this.value);
+                const points = progressBarElement.querySelectorAll('.point');
+                
+                // Reset all points
+                points.forEach(point => {
+                    point.classList.remove('active');
+                    point.classList.add('inactive');
+                    point.innerHTML = '';
+                });
+                
+                // Set active points based on status
+                for (let i = 0; i < status; i++) {
+                    if (i < points.length) {
+                        points[i].classList.remove('inactive');
+                        points[i].classList.add('active');
+                        points[i].innerHTML = '✓';
+                    }
+                }
+                
+                // Update progress bar based on status
+                const progressBar = progressBarElement.querySelector('.progress');
+                let progressValue = 0;
+                
+                if (isTankContainer || isBracketContainer) {
+                    switch(status) {
+                        case 1: progressValue = 20; break;
+                        case 2: progressValue = 40; break;
+                        case 3: progressValue = 60; break;
+                        case 4: progressValue = 80; break;
+                        case 5: progressValue = 100; break;
+                    }
+                } else if (isLeaningPostContainer) {
+                    switch(status) {
+                        case 1: progressValue = 33; break;
+                        case 2: progressValue = 66; break;
+                        case 3: progressValue = 100; break;
+                    }
+                }
+                
+                progressBar.style.width = progressValue + '%';
+                progressInput.value = progressValue;
+            });
+            
+            // Setup timer functionality for the new bar
+            setupTimer(timerId);
+        }
+        
+        function setupTimers() {
+            document.querySelectorAll('.timer').forEach(timer => {
+                const id = timer.getAttribute('data-id');
+                setupTimer(id);
+            });
+        }
+        
+        function setupTimer(id) {
+            // Check if timer element exists
+            const timerElement = document.querySelector(`.timer[data-id="${id}"]`);
+            const startBtn = document.querySelector(`.start-timer[data-id="${id}"]`);
+            const resetBtn = document.querySelector(`.reset-timer[data-id="${id}"]`);
+            
+            if (!timerElement || !startBtn || !resetBtn) return;
+            
+            timers[id] = {
+                startTime: 0,
+                elapsedTime: 0,
+                timerInterval: null,
+                running: false
+            };
+            
+            startBtn.addEventListener('click', function() {
+                if (!timers[id].running) {
+                    // Start timer
+                    timers[id].startTime = Date.now() - timers[id].elapsedTime;
+                    timers[id].timerInterval = setInterval(function() {
+                        updateTimer(id);
+                    }, 100);
+                    timers[id].running = true;
+                    startBtn.textContent = 'Pause';
+                } else {
+                    // Pause timer
+                    clearInterval(timers[id].timerInterval);
+                    timers[id].running = false;
+                    startBtn.textContent = 'Start';
+                }
+            });
+            
+            resetBtn.addEventListener('click', function() {
+                clearInterval(timers[id].timerInterval);
+                timers[id].running = false;
+                timers[id].elapsedTime = 0;
+                timerElement.textContent = '00:00:00';
+                startBtn.textContent = 'Start';
+            });
+        }
+        
+        function updateTimer(id) {
+            const timerElement = document.querySelector(`.timer[data-id="${id}"]`);
+            if (!timerElement || !timers[id]) return;
+            
+            const currentTime = Date.now();
+            timers[id].elapsedTime = currentTime - timers[id].startTime;
+            
+            const totalSeconds = Math.floor(timers[id].elapsedTime / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            
+            timerElement.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        }
+        
+        function pad(number) {
+            return ('00' + number).slice(-2);
+        }
+    </script>
+</body>
+</html>
