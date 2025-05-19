@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manufacturing Product Status Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>Manufacturing Tracker</h1>
+        <div class="controls">
+            <button id="exportCsvButton">Export to CSV</button>
+            <button id="darkModeToggle">Toggle Dark Mode</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-button active" data-tab-target="Dashboard">Dashboard</button>
+            <button class="tab-button" data-tab-target="Completed">Completed</button>
+        </div>
+
+        <div id="Dashboard" class="tab-content active">
+            <h2>Dashboard Overview</h2>
+            <div class="dashboard-stats" id="dashboardStats">
+            </div>
+            <div class="filter-search-controls">
+                <input type="text" id="searchInput" placeholder="Search Active Products by Name/ID...">
+                <select id="categoryFilter">
+                    <option value="">All Categories</option>
+                    <option value="Tanks">Tanks</option>
+                    <option value="Brackets">Brackets</option>
+                    <option value="Leaning Post">Leaning Post</option>
+                </select>
+                 <button id="applyFiltersButton">Apply Filters</button>
+            </div>
+            <h3>All Active Products</h3>
+            <div id="allProductsView" class="product-grid">
+            </div>
+        </div>
+
+        <div id="Completed" class="tab-content">
+            <h2>Completed Products</h2>
+             <div class="filter-search-controls">
+                <input type="text" id="completedSearchInput" placeholder="Search Completed by Name/ID...">
+                <select id="completedCategoryFilter">
+                    <option value="">All Categories</option>
+                    <option value="Tanks">Tanks</option>
+                    <option value="Brackets">Brackets</option>
+                    <option value="Leaning Post">Leaning Post</option>
+                </select>
+                 <button id="applyCompletedFiltersButton">Apply Filters</button>
+            </div>
+            <div id="completedProductGrid" class="product-grid">
+            </div>
+        </div>
+    </div>
+
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" id="modalCloseButton">&times;</span>
+            <h3 id="modalTitle">Edit Stage</h3>
+            <input type="hidden" id="modalProductId">
+            <input type="hidden" id="modalStageIndex">
+
+            <label for="modalWorkerName">Worker Name:</label>
+            <input type="text" id="modalWorkerName">
+
+            <button id="saveModalChangesButton">Save Changes</button>
+        </div>
+    </div>
+
+    <script src="script.js" defer></script>
+</body>
+</html>
