@@ -54,10 +54,13 @@ header h1 {margin: 0; font-size: 1.5em;}
 .product-card:hover {box-shadow: 0 4px 8px rgba(0,0,0,0.1);}
 .product-card.high-priority::before {content: "High Priority"; position: absolute; top: 15px; right: -35px; background-color: var(--high-priority-banner); color: white; padding: 3px 30px; font-size: 0.75em; text-align: center; transform: rotate(45deg); z-index: 1;}
 
-/* MODIFIED RULE: Green left border for completed products, but NOT for 'Tanks' category */
-.product-card.product-all-stages-completed:not(.category-tanks) {
+/* Green left border for completed products, but NOT for 'Tanks' category (or other categories with specific backgrounds) */
+.product-card.product-all-stages-completed:not(.category-tanks):not(.category-brackets):not(.category-leaning-post) {
     border-left: 5px solid var(--status-completed);
 }
+/* If you want a subtle border for colored cards that are completed, you could add specific rules like: */
+/* .product-card.category-tanks.product-all-stages-completed { border-left: 5px solid #a8caff; } */
+
 
 .product-card.product-archived {
     background-color: var(--archived-bg) !important;
@@ -106,8 +109,9 @@ body.dark-mode .product-notes button:hover {background-color: #0069d9;}
 .product-history {margin-top:10px; font-size: 0.8em; max-height: 100px; overflow-y: auto; border: 1px solid var(--border-color); padding: 5px; border-radius: 4px;}
 .product-history h5 { margin: 0 0 5px 0; font-size: 0.9em;}
 .product-history div { padding: 2px 0; font-size: 0.9em; color: var(--secondary-color); }
+
 .modal {display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5);}
-.modal-content {background-color: var(--card-bg); margin: 15% auto; padding: 20px; border: 1px solid var(--border-color); width: 80%; max-width: 500px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);}
+.modal-content {background-color: var(--card-bg); margin: 10% auto; padding: 20px; border: 1px solid var(--border-color); width: 80%; max-width: 500px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);}
 .modal-content label { display: block; margin-bottom: 5px; }
 .modal-content input, .modal-content textarea, #saveModalChangesButton {width: calc(100% - 22px); padding: 8px; margin-bottom: 10px; border-radius: 4px; border: 1px solid var(--border-color); background-color: var(--background-color); color: var(--text-color); box-sizing: border-box;}
 #saveModalChangesButton {background-color: var(--primary-color); color: white; cursor: pointer;}
