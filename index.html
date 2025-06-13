@@ -2,23 +2,6 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- 
-      Content Security Policy:
-      - default-src 'self': Allows loading resources from the app's own origin (e.g., local files).
-      - script-src 'self': Allows scripts from the app's own origin. Firebase SDKs are loaded via ES6 modules from CDN.
-        'unsafe-eval' might be needed by some libraries or frameworks if you add them later, but try to avoid it.
-      - style-src 'self' 'unsafe-inline': Allows stylesheets from the app's own origin and inline styles.
-      - connect-src 'self' ...: Specifies allowed domains for network connections (XHR, WebSockets, etc.). Essential for Firebase services.
-      - img-src 'self' data:: Allows images from the app's origin and data URIs.
-      - frame-src 'self' https://*.firebaseapp.com: Allows embedding iframes from Firebase (used for some auth methods).
-    -->
-    <meta http-equiv="Content-Security-Policy" 
-          content="default-src 'self'; 
-                   script-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com; 
-                   style-src 'self' 'unsafe-inline'; 
-                   connect-src 'self' wss://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://identitytoolkit.googleapis.com;
-                   img-src 'self' data:;
-                   frame-src 'self' https://*.firebaseapp.com;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manufacturing Product Status Tracker</title>
     <link rel="stylesheet" href="style.css">
@@ -38,7 +21,7 @@
         <div class="tabs">
             <button class="tab-button active" data-tab-target="Dashboard">Dashboard</button>
             <button class="tab-button" data-tab-target="Completed">Completed</button>
-            </div>
+        </div>
 
         <div id="Dashboard" class="tab-content active">
             <h2>Dashboard Overview</h2>
@@ -51,7 +34,7 @@
                     <option value="Tanks">Tanks</option>
                     <option value="Brackets">Brackets</option>
                     <option value="Leaning Post">Leaning Post</option>
-                    </select>
+                </select>
                  <button id="applyFiltersButton">Apply Filters</button>
             </div>
             <h3>All Active Products</h3>
@@ -68,39 +51,19 @@
                     <option value="Tanks">Tanks</option>
                     <option value="Brackets">Brackets</option>
                     <option value="Leaning Post">Leaning Post</option>
-                    </select>
+                </select>
                  <button id="applyCompletedFiltersButton">Apply Filters</button>
             </div>
             <div id="completedProductGrid" class="product-grid">
                 </div>
         </div>
-
-        <!-- 
-        <div id="SeedData" class="tab-content">
-            <h2>Seed Database</h2>
-            <p>If the database is empty, you can add some initial sample products.</p>
-            <button id="seedDatabaseButton">Seed Sample Products</button>
-            <p id="seedStatus"></p>
-        </div>
-        -->
     </div>
 
     <div id="editModal" class="modal">
-        <div class="modal-content">
-            <span class="close-button" id="modalCloseButton">&times;</span>
-            <h3 id="modalTitle">Edit Stage</h3>
-            <input type="hidden" id="modalProductId">
-            <input type="hidden" id="modalStageIndex">
-
-            <label for="modalWorkerName">Worker Name:</label>
-            <input type="text" id="modalWorkerName">
-
-            <button id="saveModalChangesButton">Save Changes</button>
         </div>
-    </div>
 
     <div id="customAlertModal" class="modal" style="display: none;">
-        <div class="modal-content">
+         <div class="modal-content">
             <span class="close-button" id="customAlertCloseButton">&times;</span>
             <h3 id="customAlertTitle">Alert</h3>
             <p id="customAlertMessage"></p>
@@ -108,6 +71,6 @@
         </div>
     </div>
 
-    <script src="./renderer.js" type="module" defer></script>
+    <script src="./renderer.js" type="module"></script>
 </body>
 </html>
