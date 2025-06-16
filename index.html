@@ -60,10 +60,19 @@
     </div>
 
     <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" id="modalCloseButton">&times;</span>
+            <h3 id="modalTitle">Edit Stage</h3>
+            <input type="hidden" id="modalProductId">
+            <input type="hidden" id="modalStageIndex">
+            <label for="modalWorkerName">Worker Name:</label>
+            <input type="text" id="modalWorkerName">
+            <button id="saveModalChangesButton">Save Changes</button>
         </div>
+    </div>
 
     <div id="customAlertModal" class="modal" style="display: none;">
-         <div class="modal-content">
+        <div class="modal-content">
             <span class="close-button" id="customAlertCloseButton">&times;</span>
             <h3 id="customAlertTitle">Alert</h3>
             <p id="customAlertMessage"></p>
@@ -72,5 +81,6 @@
     </div>
 
     <script src="./renderer.js" type="module"></script>
+
 </body>
 </html>

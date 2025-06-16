@@ -61,7 +61,7 @@ onAuthStateChanged(auth, (user) => {
     const authUserIdSpan = document.getElementById('authUserId');
     if (user) {
         currentUserId = user.uid;
-        if(authUserIdSpan) authUserIdSpan.textContent = `UserID: ${currentUserId.substring(0, 8)}...`;
+        if (authUserIdSpan) authUserIdSpan.textContent = `UserID: ${currentUserId.substring(0, 8)}...`;
         
         enableIndexedDbPersistence(db)
           .catch((err) => {
@@ -74,7 +74,7 @@ onAuthStateChanged(auth, (user) => {
         loadProductsFromFirestore();
     } else {
         currentUserId = null;
-        if(authUserIdSpan) authUserIdSpan.textContent = "UserID: Not Signed In";
+        if (authUserIdSpan) authUserIdSpan.textContent = "UserID: Not Signed In";
         if (unsubscribeFromProducts) {
             unsubscribeFromProducts();
             unsubscribeFromProducts = null;
@@ -313,8 +313,7 @@ function openTab(targetTabName) {
     else if (targetTabName === 'Completed') applyCompletedFilters();
 }
 
-// RENAMED THIS FUNCTION from initializeApp to setupApp
-function setupApp() {
+function setupApp() { // Renamed from initializeApp to avoid conflicts
     // Attach main event listeners
     document.getElementById('darkModeToggle')?.addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -337,13 +336,16 @@ function setupApp() {
         showAlert("Export functionality not yet implemented.", "Info");
     });
     
-    document.getElementById('customAlertCloseButton')?.addEventListener('click', () => document.getElementById('customAlertModal').style.display = 'none');
-    document.getElementById('customAlertOkButton')?.addEventListener('click', () => document.getElementById('customAlertModal').style.display = 'none');
+    const customAlertCloseButton = document.getElementById('customAlertCloseButton');
+    const customAlertOkButton = document.getElementById('customAlertOkButton');
+    
+    if(customAlertCloseButton) customAlertCloseButton.onclick = () => document.getElementById('customAlertModal').style.display = 'none';
+    if(customAlertOkButton) customAlertOkButton.onclick = () => document.getElementById('customAlertModal').style.display = 'none';
 
     // Load initial state
     if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     openTab('Dashboard');
 }
 
-// Run initialization when the DOM is ready, calling the RENAMED function
+// Run initialization when the DOM is ready
 document.addEventListener('DOMContentLoaded', setupApp);
