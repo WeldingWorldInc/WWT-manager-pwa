@@ -154,7 +154,12 @@ function renderDashboardStats() {
     const statsElement = document.getElementById('dashboardStats');
     if (!statsElement) return;
 
-    const totalActive = allProducts.filter(p => p.systemStatus === 'active').length;
+    const totalActive = allProducts.filter(p => {
+        if (p.systemStatus !== 'active') return false;
+        const lastAction = (p.history && p.history.length > 0) ? p.history[p.history.length - 1].action.toLowerCase() : "";
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
+    }).length;
+
     const totalArchived = allProducts.filter(p => p.systemStatus === 'archived').length;
     
     statsElement.innerHTML = `
@@ -169,11 +174,24 @@ function applyFilters() {
     const searchTerm = searchInput ? searchInput.value.toLowerCase() : "";
     const categoryFilter = categoryFilterSelect ? categoryFilterSelect.value : "";
     
-    let filtered = allProducts.filter(p => p.systemStatus === 'active');
+    // --- THIS IS THE CORRECTED LOGIC ---
+    let filtered = allProducts.filter(p => {
+        // Condition 1: The task must have a systemStatus of 'active'.
+        if (p.systemStatus !== 'active') {
+            return false;
+        }
+        // Condition 2: The last action in its history must indicate it's in progress.
+        const lastAction = (p.history && p.history.length > 0)
+            ? p.history[p.history.length - 1].action.toLowerCase()
+            : "";
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
+    });
+    // --- END OF CORRECTION ---
+
     if (categoryFilter) filtered = filtered.filter(p => p.category === categoryFilter);
     if (searchTerm) {
         filtered = filtered.filter(p =>
-            (p.name && p.name.toLowerCase().includes(searchTerm)) ||
+            (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) ||
             (p.qrId && p.qrId.toLowerCase().includes(searchTerm))
         );
     }
@@ -192,7 +210,7 @@ function applyCompletedFilters() {
     if (categoryFilter) filtered = filtered.filter(p => p.category === categoryFilter);
     if (searchTerm) {
         filtered = filtered.filter(p =>
-            (p.name && p.name.toLowerCase().includes(searchTerm)) ||
+            (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) ||
             (p.qrId && p.qrId.toLowerCase().includes(searchTerm))
         );
     }
