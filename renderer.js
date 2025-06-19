@@ -175,6 +175,7 @@ function applyFilters() {
     const categoryFilter = categoryFilterSelect ? categoryFilterSelect.value : "";
     
     // --- THIS IS THE CORRECTED LOGIC ---
+    // Show cards for tasks that are active AND have been started by a worker.
     let filtered = allProducts.filter(p => {
         // Condition 1: The task must have a systemStatus of 'active'.
         if (p.systemStatus !== 'active') {
@@ -184,7 +185,7 @@ function applyFilters() {
         const lastAction = (p.history && p.history.length > 0)
             ? p.history[p.history.length - 1].action.toLowerCase()
             : "";
-        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused') || lastAction.includes('finished');
     });
     // --- END OF CORRECTION ---
 
@@ -224,7 +225,7 @@ function renderProductGrid(productsToRender, gridId) {
     if (!gridElement) return;
 
     if (productsToRender.length === 0) {
-        gridElement.innerHTML = `<p style="text-align:center; color: var(--secondary-color);">No products match the current criteria.</p>`;
+        gridElement.innerHTML = `<p style="text-align:center; color: var(--secondary-color);">No active products to display.</p>`;
         return;
     }
     
