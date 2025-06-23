@@ -4,14 +4,14 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { 
-    getFirestore, 
+    initializeFirestore,
+    memoryLocalCache, 
     collection, 
     doc, 
     updateDoc, 
     onSnapshot, 
     query, 
     Timestamp,
-    enableIndexedDbPersistence,
     orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -34,10 +34,21 @@ const firebaseConfig = {
   measurementId: "G-KZ1VPQ85BC" 
 };
 
-// Initialize Firebase
+// --- FIREBASE INITIALIZATION ---
 const firebaseApp = initializeApp(firebaseConfig);
-db = getFirestore(firebaseApp);
+
+try {
+    db = initializeFirestore(firebaseApp, {
+      localCache: memoryLocalCache()
+    });
+    console.log("Firestore persistence enabled successfully using initializeFirestore.");
+} catch (error) {
+    console.error("Error enabling Firestore persistence: ", error);
+}
+
 auth = getAuth(firebaseApp);
+// --- END OF INITIALIZATION ---
+
 
 // --- Custom Alert/Confirm Dialogs ---
 function showAlert(message, title = 'Alert', type = 'info') {
@@ -62,15 +73,6 @@ onAuthStateChanged(auth, (user) => {
     if (user) {
         currentUserId = user.uid;
         if (authUserIdSpan) authUserIdSpan.textContent = `UserID: ${currentUserId.substring(0, 8)}...`;
-        
-        enableIndexedDbPersistence(db)
-          .catch((err) => {
-            if (err.code === 'failed-precondition') {
-              console.warn("Firestore: Multiple tabs open, persistence can only be enabled in one tab at a time.");
-            } else if (err.code === 'unimplemented') {
-              console.warn("Firestore: The current browser does not support all features for persistence.");
-            }
-          });
         loadProductsFromFirestore();
     } else {
         currentUserId = null;
@@ -157,6 +159,7 @@ function renderDashboardStats() {
     const totalActive = allProducts.filter(p => {
         if (p.systemStatus !== 'active') return false;
         const lastAction = (p.history && p.history.length > 0) ? p.history[p.history.length - 1].action.toLowerCase() : "";
+        // This logic remains the same to count all active tasks for the stat card
         return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
     }).length;
 
@@ -174,20 +177,18 @@ function applyFilters() {
     const searchTerm = searchInput ? searchInput.value.toLowerCase() : "";
     const categoryFilter = categoryFilterSelect ? categoryFilterSelect.value : "";
     
-    // --- THIS IS THE CORRECTED LOGIC ---
-    // Show cards for tasks that are active AND have been started by a worker.
     let filtered = allProducts.filter(p => {
-        // Condition 1: The task must have a systemStatus of 'active'.
         if (p.systemStatus !== 'active') {
             return false;
         }
-        // Condition 2: The last action in its history must indicate it's in progress.
         const lastAction = (p.history && p.history.length > 0)
             ? p.history[p.history.length - 1].action.toLowerCase()
             : "";
-        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused') || lastAction.includes('finished');
+        
+        // --- THIS IS THE FIX ---
+        // Only show tasks that are actively in progress, not ones marked as "Finished" by a worker.
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
     });
-    // --- END OF CORRECTION ---
 
     if (categoryFilter) filtered = filtered.filter(p => p.category === categoryFilter);
     if (searchTerm) {
@@ -299,9 +300,9 @@ function attachEventListenersToCard(productCardElement, productId) {
     });
 
     productCardElement.querySelector('.archive-product-btn')?.addEventListener('click', async () => {
-        const confirmed = await showConfirm(`Are you sure you want to archive "${product.name || product.id}"?`);
+        const confirmed = await showConfirm(`Are you sure you want to archive "${product.boatName || product.id}"? This will move it to the completed tab.`);
         if (confirmed) {
-            const newHistoryEntry = { timestamp: Timestamp.now(), action: `Product status changed to Completed (Archived)` };
+            const newHistoryEntry = { timestamp: Timestamp.now(), action: `Product status changed to Completed (Archived) by Manager` };
             await updateProductInFirestore(productId, {
                 systemStatus: 'archived',
                 history: [...(product.history || []), newHistoryEntry]
@@ -332,7 +333,7 @@ function openTab(targetTabName) {
     else if (targetTabName === 'Completed') applyCompletedFilters();
 }
 
-function setupApp() { // Renamed from initializeApp to avoid conflicts
+function setupApp() {
     // Attach main event listeners
     document.getElementById('darkModeToggle')?.addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
