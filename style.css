@@ -9,7 +9,7 @@
     --progress-bar-color: #28a745;
     --status-pending: #ffc107;
     --status-inprogress: #17a2b8;
-    --status-completed: #28a745; /* Green color for completed status */
+    --status-completed: #28a745;
     --high-priority-banner: #dc3545;
     --timer-active: #007bff;
     --timer-paused: #6c757d;
@@ -29,7 +29,7 @@ body.dark-mode {
     --progress-bar-color: #34c759;
     --status-pending: #ffd60a;
     --status-inprogress: #00a9c7;
-    --status-completed: #34c759; /* Green color for completed status in dark mode */
+    --status-completed: #34c759;
     --high-priority-banner: #ff453a;
     --timer-active: #4da3ff;
     --timer-paused: #8c959d;
@@ -54,14 +54,6 @@ header h1 {margin: 0; font-size: 1.5em;}
 .product-card:hover {box-shadow: 0 4px 8px rgba(0,0,0,0.1);}
 .product-card.high-priority::before {content: "High Priority"; position: absolute; top: 15px; right: -35px; background-color: var(--high-priority-banner); color: white; padding: 3px 30px; font-size: 0.75em; text-align: center; transform: rotate(45deg); z-index: 1;}
 
-/* Green left border for completed products, but NOT for 'Tanks' category (or other categories with specific backgrounds) */
-.product-card.product-all-stages-completed:not(.category-tanks):not(.category-brackets):not(.category-leaning-post) {
-    border-left: 5px solid var(--status-completed);
-}
-/* If you want a subtle border for colored cards that are completed, you could add specific rules like: */
-/* .product-card.category-tanks.product-all-stages-completed { border-left: 5px solid #a8caff; } */
-
-
 .product-card.product-archived {
     background-color: var(--archived-bg) !important;
     border-color: var(--archived-border) !important;
@@ -72,27 +64,9 @@ body.dark-mode .product-card.product-archived {
     border-color: var(--archived-border) !important;
 }
 
-.product-card.product-archived .product-header h3, .product-card.product-archived .stage-name, .product-card.product-archived .overall-progress-bar {color: var(--secondary-color);}
+.product-card.product-archived h3 {color: var(--secondary-color);}
 .product-header {display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;}
 .product-header h3 { margin: 0; font-size: 1.2em;}
-.overall-progress {width: 100%; background-color: var(--progress-bg); border-radius: 4px; margin-bottom: 15px; overflow: hidden;}
-.overall-progress-bar {height: 20px; background-color: var(--progress-bar-color); text-align: center; color: white; font-size: 0.8em; line-height: 20px; border-radius: 4px 0 0 4px; transition: width 0.5s ease-in-out;}
-.stages {margin-bottom: 15px;}
-.stage {display: flex; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border-color);}
-.stage:last-child {border-bottom: none;}
-.status-dot {width: 15px; height: 15px; border-radius: 50%; margin-right: 10px; flex-shrink: 0;}
-.status-dot.pending { background-color: var(--status-pending); }
-.status-dot.in-progress { background-color: var(--status-inprogress); }
-.status-dot.completed { background-color: var(--status-completed); }
-.stage-name {flex-grow: 1; font-size: 0.9em;}
-.stage.current .stage-name {font-weight: bold; color: var(--primary-color);}
-.stage-worker, .stage-timer {font-size: 0.8em; color: var(--secondary-color); margin-left: 10px; min-width: 70px; text-align: right;}
-.stage-timer.active { color: var(--timer-active); font-weight: bold; }
-.product-actions button, .stage-actions button, .controls button, .controls select, #applyFiltersButton, #applyCompletedFiltersButton {background-color: var(--primary-color); color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: background-color 0.2s; margin-left: 5px;}
-.product-actions button:hover, .stage-actions button:hover, .controls button:hover, #applyFiltersButton:hover, #applyCompletedFiltersButton:hover {background-color: #0056b3;}
-.product-actions button.secondary, .stage-actions button.secondary {background-color: var(--secondary-color);}
-.product-actions button.secondary:hover, .stage-actions button.secondary:hover {background-color: #545b62;}
-.stage-actions {display: flex; align-items: center; gap: 5px;}
 .dashboard-stats {display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap;}
 .stat-card {background-color: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); flex-grow: 1; text-align: center;}
 .stat-card h4 { margin-top: 0; color: var(--primary-color); }
@@ -106,44 +80,30 @@ body.dark-mode .product-notes textarea {background-color: var(--card-bg); border
 .product-notes button {background-color: var(--primary-color); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: background-color 0.2s; display: block; margin-top: 5px;}
 .product-notes button:hover {background-color: #0056b3;}
 body.dark-mode .product-notes button:hover {background-color: #0069d9;}
-.product-history {margin-top:10px; font-size: 0.8em; max-height: 100px; overflow-y: auto; border: 1px solid var(--border-color); padding: 5px; border-radius: 4px;}
-.product-history h5 { margin: 0 0 5px 0; font-size: 0.9em;}
-.product-history div { padding: 2px 0; font-size: 0.9em; color: var(--secondary-color); }
-
-.modal {display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5);}
-.modal-content {background-color: var(--card-bg); margin: 10% auto; padding: 20px; border: 1px solid var(--border-color); width: 80%; max-width: 500px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);}
-.modal-content label { display: block; margin-bottom: 5px; }
-.modal-content input, .modal-content textarea, #saveModalChangesButton {width: calc(100% - 22px); padding: 8px; margin-bottom: 10px; border-radius: 4px; border: 1px solid var(--border-color); background-color: var(--background-color); color: var(--text-color); box-sizing: border-box;}
-#saveModalChangesButton {background-color: var(--primary-color); color: white; cursor: pointer;}
-#saveModalChangesButton:hover {background-color: #0056b3;}
-.close-button {color: var(--secondary-color); float: right; font-size: 28px; font-weight: bold;}
-.close-button:hover, .close-button:focus {color: var(--text-color); text-decoration: none; cursor: pointer;}
 
 /* Light mode category-specific card colors */
-.product-card.category-tanks {
-    background-color: #D6EBFF; /* Light Blue for Tanks */
-}
-
-.product-card.category-brackets {
-    background-color: #D9EAD3; /* Light Green for Brackets */
-}
-
-.product-card.category-leaning-post {
-    background-color: #FADADD; /* Light Red for Leaning Posts */
-}
+.product-card.category-tanks { background-color: #D6EBFF; }
+.product-card.category-brackets { background-color: #D9EAD3; }
+.product-card.category-leaning-post { background-color: #FADADD; }
 
 /* Dark mode adjustments for category-specific card colors */
-body.dark-mode .product-card.category-tanks {
-    background-color: #223344; /* Darker, muted blue for Tanks */
-}
+body.dark-mode .product-card.category-tanks { background-color: #223344; }
+body.dark-mode .product-card.category-brackets { background-color: #2C3E2C; }
+body.dark-mode .product-card.category-leaning-post { background-color: #4A3131; }
 
-body.dark-mode .product-card.category-brackets {
-    background-color: #2C3E2C; /* Darker, muted green for Brackets */
-}
+.controls button.primary-action { background-color: #28a745; color: white; font-weight: bold; }
+.controls button.primary-action:hover { background-color: #218838; }
 
-body.dark-mode .product-card.category-leaning-post {
-    background-color: #4A3131; /* Darker, muted red for Leaning Posts */
-}
+/* Modal styles */
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); }
+.modal-content { background-color: var(--card-bg); margin: 10% auto; padding: 25px; border: 1px solid var(--border-color); width: 80%; max-width: 550px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
+.close-button { color: var(--secondary-color); position: absolute; top: 10px; right: 20px; font-size: 30px; font-weight: bold; }
+.close-button:hover, .close-button:focus { color: var(--text-color); text-decoration: none; cursor: pointer; }
+.form-group { margin-bottom: 15px; }
+.form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: var(--text-color); }
+.form-group input[type="text"], .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; background-color: var(--background-color); color: var(--text-color); box-sizing: border-box; }
+#taskForm button.primary-action, #qrPreview button.primary-action { width: 100%; padding: 12px; font-size: 1.1em; font-weight: bold; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; }
+#taskForm button.primary-action:hover, #qrPreview button.primary-action:hover { background-color: #0056b3; }
 
 @media (max-width: 768px) {
     .product-grid {grid-template-columns: 1fr;}
@@ -154,4 +114,18 @@ body.dark-mode .product-card.category-leaning-post {
     .controls { flex-direction: column; align-items: stretch; gap: 5px; }
     .controls button, .controls select { width: 100%; margin-left:0; margin-top: 5px; }
     .modal-content { margin: 10% auto; width: 90%;}
+}
+
+/* Add this to the end of your style.css */
+
+.product-actions button.reactivate-product-btn,
+button.reactivate-product-btn {
+    background-color: var(--status-pending); /* Yellow color */
+    color: #1a202c; /* Dark text for better readability on yellow */
+    font-weight: bold;
+}
+
+.product-actions button.reactivate-product-btn:hover,
+button.reactivate-product-btn:hover {
+    background-color: #ffca2c;
 }

@@ -7,8 +7,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Expose a function to show an alert dialog via main process
     showAlert: (options) => ipcRenderer.invoke('show-alert-dialog', options),
 
-    // If you were to pass Firebase config from main to renderer securely:
-    // getFirebaseConfig: () => ipcRenderer.invoke('get-firebase-config'),
-    // getAppId: () => ipcRenderer.invoke('get-app-id'),
-    // getInitialAuthToken: () => ipcRenderer.invoke('get-initial-auth-token'),
+    // Expose a function to get the CSS content from the main process
+    getStyleCss: () => ipcRenderer.invoke('get-style-css'),
+    // Expose a function to trigger the print dialog in the main process
+    printLabel: (options) => ipcRenderer.invoke('print-label', options)
 });

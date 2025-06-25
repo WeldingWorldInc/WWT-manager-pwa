@@ -1,6 +1,7 @@
 // main.js
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs'); // Import the Node.js file system module
 
 // Keep a global reference of the window object.
 let mainWindow;
@@ -11,29 +12,25 @@ function createWindow() {
         width: 1200,
         height: 800,
         webPreferences: {
-            // This is the correct and secure configuration for your project.
             preload: path.join(__dirname, 'preload.js'),
-            contextIsolation: true, // MUST be true for preload to work securely
-            nodeIntegration: false // Recommended to be false for security
+            contextIsolation: true,
+            nodeIntegration: false
         },
     });
 
     // and load the index.html of the app.
     mainWindow.loadFile('index.html');
 
-    // Open the DevTools for debugging if you want
+    // Open the DevTools for debugging
     mainWindow.webContents.openDevTools();
 
-    // Emitted when the window is closed.
     mainWindow.on('closed', function () {
         mainWindow = null;
     });
 }
 
-// This method will be called when Electron has finished initialization.
 app.whenReady().then(createWindow);
 
-// Quit when all windows are closed.
 app.on('window-all-closed', function () {
     if (process.platform !== 'darwin') {
         app.quit();
@@ -46,7 +43,21 @@ app.on('activate', function () {
     }
 });
 
-// IPC handlers for custom dialogs, exposed via preload.js
+// This handler reads the style.css file and sends its content to the renderer
+ipcMain.handle('get-style-css', async () => {
+    const filePath = path.join(__dirname, 'style.css');
+    return fs.readFileSync(filePath, 'utf-8');
+});
+
+// This handler receives the print command from the renderer
+ipcMain.handle('print-label', async (event, options) => {
+    // You can customize print options here if needed
+    mainWindow.webContents.print(options, (success, errorType) => {
+        if (!success) console.log(`Printing failed: ${errorType}`);
+    });
+});
+
+// Existing IPC handlers for dialogs
 ipcMain.handle('show-confirm-dialog', async (event, options) => {
     const result = await dialog.showMessageBox(mainWindow, {
         type: 'question',
@@ -55,7 +66,7 @@ ipcMain.handle('show-confirm-dialog', async (event, options) => {
         title: options.title || 'Confirm',
         message: options.message,
     });
-    return result.response === 1; // True if OK was clicked
+    return result.response === 1;
 });
 
 ipcMain.handle('show-alert-dialog', async (event, options) => {

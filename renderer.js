@@ -1,19 +1,18 @@
 // renderer.js
 
-// Using modern ES6 modules to import only the functions we need
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { 
-    initializeFirestore,
-    memoryLocalCache, 
-    collection, 
-    doc, 
-    updateDoc, 
-    onSnapshot, 
-    query, 
-    Timestamp,
-    orderBy
+    initializeFirestore, memoryLocalCache, collection, doc, addDoc, 
+    updateDoc, onSnapshot, query, Timestamp, orderBy, serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Load CSS dynamically using the preload script
+window.electronAPI.getStyleCss().then(css => {
+    const styleElement = document.createElement('style');
+    styleElement.innerHTML = css;
+    document.head.appendChild(styleElement);
+}).catch(err => console.error('Failed to load CSS', err));
 
 // --- Global Variables & Constants ---
 const TASK_COLLECTION = 'manufacturingTasks';
@@ -36,19 +35,13 @@ const firebaseConfig = {
 
 // --- FIREBASE INITIALIZATION ---
 const firebaseApp = initializeApp(firebaseConfig);
-
 try {
-    db = initializeFirestore(firebaseApp, {
-      localCache: memoryLocalCache()
-    });
+    db = initializeFirestore(firebaseApp, { localCache: memoryLocalCache() });
     console.log("Firestore persistence enabled successfully using initializeFirestore.");
 } catch (error) {
     console.error("Error enabling Firestore persistence: ", error);
 }
-
 auth = getAuth(firebaseApp);
-// --- END OF INITIALIZATION ---
-
 
 // --- Custom Alert/Confirm Dialogs ---
 function showAlert(message, title = 'Alert', type = 'info') {
@@ -145,6 +138,19 @@ async function updateProductInFirestore(productId, updates) {
     }
 }
 
+async function createNewTaskInFirestore(taskData) {
+    try {
+        const tasksCollectionRef = collection(db, TASK_COLLECTION);
+        const docRef = await addDoc(tasksCollectionRef, taskData);
+        console.log("Document written with ID: ", docRef.id);
+        return docRef;
+    } catch (e) {
+        console.error("Error adding document: ", e);
+        showAlert("Failed to create the new task. Please check the console for errors.", "Error", "error");
+        return null;
+    }
+}
+
 // --- UI Rendering Functions ---
 function renderAll() {
     renderDashboardStats();
@@ -159,8 +165,7 @@ function renderDashboardStats() {
     const totalActive = allProducts.filter(p => {
         if (p.systemStatus !== 'active') return false;
         const lastAction = (p.history && p.history.length > 0) ? p.history[p.history.length - 1].action.toLowerCase() : "";
-        // This logic remains the same to count all active tasks for the stat card
-        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused') || lastAction.includes('reactivated');
     }).length;
 
     const totalArchived = allProducts.filter(p => p.systemStatus === 'archived').length;
@@ -185,9 +190,8 @@ function applyFilters() {
             ? p.history[p.history.length - 1].action.toLowerCase()
             : "";
         
-        // --- THIS IS THE FIX ---
-        // Only show tasks that are actively in progress, not ones marked as "Finished" by a worker.
-        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused');
+        // UPDATED: Added 'reactivated' to the filter condition
+        return lastAction.includes('started') || lastAction.includes('resumed') || lastAction.includes('paused') || lastAction.includes('reactivated');
     });
 
     if (categoryFilter) filtered = filtered.filter(p => p.category === categoryFilter);
@@ -226,7 +230,7 @@ function renderProductGrid(productsToRender, gridId) {
     if (!gridElement) return;
 
     if (productsToRender.length === 0) {
-        gridElement.innerHTML = `<p style="text-align:center; color: var(--secondary-color);">No active products to display.</p>`;
+        gridElement.innerHTML = `<p style="text-align:center; color: var(--secondary-color);">No products to display.</p>`;
         return;
     }
     
@@ -263,10 +267,10 @@ function createProductCard(product) {
             <textarea id="notes-input-${product.id}">${product.notes || ''}</textarea>
             <button class="save-notes-btn">Save Notes</button>
         </div>`;
-
+    
     const archiveButtonHtml = product.systemStatus === 'active' 
         ? `<button class="archive-product-btn">Mark as Completed</button>`
-        : `<span class="archived-text">Archived</span>`;
+        : `<button class="reactivate-product-btn">Reactivate Task</button>`;
 
     const priorityButtonHtml = product.systemStatus === 'active'
         ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>`
@@ -275,7 +279,7 @@ function createProductCard(product) {
     return `
         <div class="${cardClass}" id="product-${product.id}">
             <div class="product-header">
-                <h3>${product.boatName || product.name || 'Unknown Product'}</h3>
+                <h3>${product.boatName || 'Unknown Product'}</h3>
                 <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
             </div>
             <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
@@ -290,7 +294,7 @@ function attachEventListenersToCard(productCardElement, productId) {
     if (!product) return;
 
     productCardElement.querySelector('.save-notes-btn')?.addEventListener('click', async () => {
-        const newNotes = productCardElement.querySelector('textarea').value;
+        const newNotes = productCardElement.querySelector(`#notes-input-${productId}`).value;
         const newHistoryEntry = { timestamp: Timestamp.now(), action: `Notes updated.`};
         await updateProductInFirestore(productId, {
             notes: newNotes,
@@ -305,6 +309,17 @@ function attachEventListenersToCard(productCardElement, productId) {
             const newHistoryEntry = { timestamp: Timestamp.now(), action: `Product status changed to Completed (Archived) by Manager` };
             await updateProductInFirestore(productId, {
                 systemStatus: 'archived',
+                history: [...(product.history || []), newHistoryEntry]
+            });
+        }
+    });
+
+    productCardElement.querySelector('.reactivate-product-btn')?.addEventListener('click', async () => {
+        const confirmed = await showConfirm(`Are you sure you want to reactivate "${product.boatName || product.id}"? It will be moved back to the main dashboard.`);
+        if (confirmed) {
+            const newHistoryEntry = { timestamp: Timestamp.now(), action: `Task Reactivated by Manager` };
+            await updateProductInFirestore(productId, {
+                systemStatus: 'active',
                 history: [...(product.history || []), newHistoryEntry]
             });
         }
@@ -334,7 +349,6 @@ function openTab(targetTabName) {
 }
 
 function setupApp() {
-    // Attach main event listeners
     document.getElementById('darkModeToggle')?.addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
         localStorage.setItem('darkMode', isDarkMode);
@@ -356,16 +370,81 @@ function setupApp() {
         showAlert("Export functionality not yet implemented.", "Info");
     });
     
-    const customAlertCloseButton = document.getElementById('customAlertCloseButton');
-    const customAlertOkButton = document.getElementById('customAlertOkButton');
-    
-    if(customAlertCloseButton) customAlertCloseButton.onclick = () => document.getElementById('customAlertModal').style.display = 'none';
-    if(customAlertOkButton) customAlertOkButton.onclick = () => document.getElementById('customAlertModal').style.display = 'none';
+    const modal = document.getElementById("taskModal");
+    const createTaskBtn = document.getElementById("createNewTaskBtn");
+    const closeBtn = document.querySelector(".modal-content .close-button");
+    const taskForm = document.getElementById("taskForm");
+    const qrPreview = document.getElementById("qrPreview");
+    const qrCodeContainer = document.getElementById("qrCodeContainer");
+    const qrIdText = document.getElementById("qrIdText");
+    const printQrBtn = document.getElementById("printQrBtn");
 
-    // Load initial state
+    createTaskBtn.onclick = function() {
+        taskForm.reset();
+        taskForm.style.display = "block";
+        qrPreview.style.display = "none";
+        document.getElementById("modalTitle").textContent = "Create New Task";
+        modal.style.display = "block";
+    }
+
+    closeBtn.onclick = function() {
+        modal.style.display = "none";
+    }
+
+    window.onclick = function(event) {
+        if (event.target == modal) {
+            modal.style.display = "none";
+        }
+    }
+
+    taskForm.addEventListener('submit', async (event) => {
+        event.preventDefault(); 
+
+        const boatName = event.target.boatName.value;
+        const category = event.target.category.value;
+        const notes = event.target.notes.value;
+        const qrId = `WWT-${Date.now()}`;
+
+        const newTask = {
+            boatName: boatName,
+            category: category,
+            notes: notes,
+            qrId: qrId,
+            systemStatus: "active",
+            isHighPriority: false,
+            lastUpdatedAt: serverTimestamp(),
+            history: [{ action: "Task Created by Manager", timestamp: Timestamp.now() }]
+        };
+
+        const newDocRef = await createNewTaskInFirestore(newTask);
+        
+        if (newDocRef) {
+            document.getElementById("modalTitle").textContent = "Task Created Successfully!";
+            taskForm.style.display = "none"; 
+            qrPreview.style.display = "block";
+
+            qrCodeContainer.innerHTML = "";
+            const typeNumber = 4;
+            const errorCorrectionLevel = 'L';
+            const qr = qrcode(typeNumber, errorCorrectionLevel);
+            qr.addData(qrId);
+            qr.make();
+            qrCodeContainer.innerHTML = qr.createImgTag(5);
+            qrIdText.textContent = qrId;
+        }
+    });
+    
+    printQrBtn.addEventListener('click', () => {
+        const printOptions = {
+            silent: false,
+            printBackground: true,
+            deviceName: ''
+        };
+        window.electronAPI.printLabel(printOptions);
+    });
+    
     if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     openTab('Dashboard');
 }
 
-// Run initialization when the DOM is ready
 document.addEventListener('DOMContentLoaded', setupApp);
