@@ -2,9 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;">
-    
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WWT Manager Dashboard</title>
     <link rel="stylesheet" href="style.css">
@@ -56,7 +54,14 @@
                     </select>
                     <button id="applyCompletedFiltersButton">Apply</button>
                 </div>
-                <div id="completedProductGrid" class="product-grid"></div>
+                <div id="completedProductGrid" class="product-grid">
+                </div>
+                
+                <div id="completedPagination" class="pagination-controls">
+                    <button id="prevCompletedPage" class="pagination-btn">Previous</button>
+                    <span id="completedPageInfo"></span>
+                    <button id="nextCompletedPage" class="pagination-btn">Next</button>
+                </div>
             </div>
         </main>
     </div>
@@ -94,7 +99,7 @@
                 <h3>Task Created Successfully!</h3>
                 <p>Print the label for QR ID: <strong id="qrIdText"></strong></p>
                 <div id="qrCodeContainer" style="padding: 10px; background: white; max-width: 200px; margin: auto;">
-                    </div>
+                </div>
                 <button id="printQrBtn" class="primary-action" style="margin-top: 20px;">Print Label</button>
             </div>
         </div>

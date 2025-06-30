@@ -25,6 +25,9 @@ let auth;
 let currentUserId = null;
 let unsubscribeFromProducts = null;
 let unsubscribeFromLayout = null;
+let completedCurrentPage = 1;
+const TASKS_PER_PAGE = 12;
+let timerInterval = null;
 
 // --- Firebase Configuration ---
 const firebaseConfig = {
@@ -44,7 +47,7 @@ try {
 } catch (error) { console.error("Error enabling Firestore persistence: ", error); }
 auth = getAuth(firebaseApp);
 
-// --- HELPER FUNCTION TO GET PRODUCTION STATUS ---
+// --- HELPER FUNCTIONS ---
 function getProductionStatus(product) {
     if (!product || !product.history || product.history.length === 0) return 'pending';
     const lastRelevantAction = [...product.history].reverse().find(h => {
@@ -58,7 +61,35 @@ function getProductionStatus(product) {
     return 'in-progress';
 }
 
-// --- Custom Alert/Confirm Dialogs ---
+function formatElapsedTime(milliseconds) {
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
+    const minutes = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, '0');
+    const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+}
+
+function calculateElapsedTime(history) {
+    if (!history) return 0;
+    let totalMilliseconds = 0;
+    let lastStartTime = null;
+    for (const event of history) {
+        const action = event.action.toLowerCase();
+        if (event.timestamp && typeof event.timestamp.getTime === 'function') {
+            if ((action.includes('started') || action.includes('resumed') || action.includes('reactivated')) && !lastStartTime) {
+                lastStartTime = event.timestamp.getTime();
+            } else if ((action.includes('paused') || action.includes('finished')) && lastStartTime) {
+                totalMilliseconds += event.timestamp.getTime() - lastStartTime;
+                lastStartTime = null;
+            }
+        }
+    }
+    if (lastStartTime) {
+        totalMilliseconds += Date.now() - lastStartTime;
+    }
+    return totalMilliseconds;
+}
+
 function showAlert(message, title = 'Alert', type = 'info') {
     if (window.electronAPI && window.electronAPI.showAlert) {
         window.electronAPI.showAlert({ message, title, type });
@@ -158,6 +189,7 @@ function renderAll() {
     renderDashboardStats();
     applyFilters();
     applyCompletedFilters();
+    updateAllTimers();
 }
 
 function renderDashboardStats() {
@@ -225,8 +257,35 @@ function applyCompletedFilters() {
             (p.qrId && p.qrId.toLowerCase().includes(searchTerm))
         );
     }
+    
     filtered.sort((a, b) => ((b.lastUpdatedAt?.getTime() || 0) - (a.lastUpdatedAt?.getTime() || 0)));
-    renderProductGrid(filtered, 'completedProductGrid');
+
+    const totalPages = Math.ceil(filtered.length / TASKS_PER_PAGE);
+    if (completedCurrentPage > totalPages && totalPages > 0) {
+        completedCurrentPage = totalPages;
+    } else if (completedCurrentPage < 1) {
+        completedCurrentPage = 1;
+    }
+    
+    const startIndex = (completedCurrentPage - 1) * TASKS_PER_PAGE;
+    const endIndex = startIndex + TASKS_PER_PAGE;
+    const paginatedTasks = filtered.slice(startIndex, endIndex);
+    
+    renderProductGrid(paginatedTasks, 'completedProductGrid');
+
+    const pageInfo = document.getElementById('completedPageInfo');
+    const prevBtn = document.getElementById('prevCompletedPage');
+    const nextBtn = document.getElementById('nextCompletedPage');
+    const paginationControls = document.getElementById('completedPagination');
+
+    if (totalPages > 1) {
+        paginationControls.style.display = 'flex';
+        pageInfo.textContent = `Page ${completedCurrentPage} of ${totalPages}`;
+        prevBtn.disabled = completedCurrentPage === 1;
+        nextBtn.disabled = completedCurrentPage >= totalPages;
+    } else {
+        paginationControls.style.display = 'none';
+    }
 }
 
 function renderProductGrid(productsToRender, gridId) {
@@ -283,13 +342,18 @@ function createProductCard(product) {
 
     const lastAction = product.history?.length ? product.history[product.history.length - 1].action : "No Status";
     const lastUpdateTime = product.lastUpdatedAt ? product.lastUpdatedAt.toLocaleString() : "N/A";
+    
+    const timerHtml = `
+        <div class="timer-display" data-product-id="${product.id}">
+            <span class="icon">🕒</span>
+            <span class="label">Active Time:</span>
+            <span class="time">00:00:00</span>
+        </div>`;
 
     const notesHtml = `<div class="product-notes"><h5>Notes:</h5><textarea id="notes-input-${product.id}">${product.notes || ''}</textarea><button class="save-notes-btn">Save Notes</button></div>`;
-    
-    // --- NEW: Generate HTML for the history log ---
     let historyLogHtml = '';
     if (product.history && product.history.length > 0) {
-        const reversedHistory = [...product.history].reverse(); // Show newest first
+        const reversedHistory = [...product.history].reverse();
         historyLogHtml = `
             <div class="product-history-log">
                 <h5>History Log</h5>
@@ -301,10 +365,8 @@ function createProductCard(product) {
                         </div>
                     `).join('')}
                 </div>
-            </div>
-        `;
+            </div>`;
     }
-    
     const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
     const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
         
@@ -314,6 +376,7 @@ function createProductCard(product) {
                 <h3>${product.boatName || 'Unknown Product'} ${statusBadgeHtml}</h3>
                 <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
             </div>
+            ${timerHtml}
             <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
             <p><strong>Current Status:</strong> ${lastAction}</p>
             <p><small>Last Updated: ${lastUpdateTime}</small></p>
@@ -356,7 +419,46 @@ function attachEventListenersToCard(productCardElement, productId) {
     });
 }
 
+function updateAllTimers() {
+    const timerElements = document.querySelectorAll('.timer-display');
+    timerElements.forEach(timerEl => {
+        const productId = timerEl.dataset.productId;
+        const product = allProducts.find(p => p.id === productId);
+        if (product) {
+            const timeElement = timerEl.querySelector('.time');
+            const productionStatus = getProductionStatus(product);
+
+            if (productionStatus === 'in-progress') {
+                timerEl.classList.add('active');
+            } else {
+                timerEl.classList.remove('active');
+            }
+            
+            const elapsedTime = calculateElapsedTime(product.history);
+            timeElement.textContent = formatElapsedTime(elapsedTime);
+        }
+    });
+}
+
 // --- App Initialization ---
+function openTab(targetTabName) {
+    if (targetTabName === 'Completed') {
+        completedCurrentPage = 1;
+    }
+    document.querySelectorAll(".tab-content").forEach(tc => tc.classList.remove('active'));
+    document.querySelectorAll(".tab-button").forEach(tb => tb.classList.remove('active'));
+    const activeTabContent = document.getElementById(targetTabName);
+    if (activeTabContent) activeTabContent.classList.add('active');
+    const activeButton = document.querySelector(`.tab-button[data-tab-target="${targetTabName}"]`);
+    if (activeButton) activeButton.classList.add('active');
+    
+    if (targetTabName === 'Dashboard') {
+        applyFilters();
+    } else if (targetTabName === 'Completed') {
+        applyCompletedFilters();
+    }
+}
+
 function setupApp() {
     document.getElementById('darkModeToggle')?.addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -373,6 +475,18 @@ function setupApp() {
     document.getElementById('completedCategoryFilter')?.addEventListener('change', applyCompletedFilters);
     document.getElementById('exportCsvButton')?.addEventListener('click', () => {
         showAlert("Export functionality not yet implemented.", "Info");
+    });
+    
+    document.getElementById('prevCompletedPage')?.addEventListener('click', () => {
+        if (completedCurrentPage > 1) {
+            completedCurrentPage--;
+            applyCompletedFilters();
+        }
+    });
+
+    document.getElementById('nextCompletedPage')?.addEventListener('click', () => {
+        completedCurrentPage++;
+        applyCompletedFilters();
     });
     
     const modal = document.getElementById("taskModal");
@@ -400,7 +514,22 @@ function setupApp() {
         const category = event.target.category.value;
         const notes = event.target.notes.value;
         const qrId = `WWT-${Date.now()}`;
-        const newTask = { boatName, category, notes, qrId, systemStatus: "active", isHighPriority: false, lastUpdatedAt: serverTimestamp(), history: [{ action: "Task Created by Manager", timestamp: Timestamp.now() }] };
+        const newTask = { 
+            boatName, 
+            category, 
+            notes, 
+            qrId, 
+            systemStatus: "active", 
+            isHighPriority: false, 
+            lastUpdatedAt: serverTimestamp(), 
+            history: [{ action: "Task Created by Manager", timestamp: Timestamp.now() }],
+            stages: [
+                { name: "Welding", status: "pending" },
+                { name: "Grinding", status: "pending" },
+                { name: "Polishing", status: "pending" },
+                { name: "Final Assembly", status: "pending" }
+            ]
+        };
         const newDocRef = await createNewTaskInFirestore(newTask);
         if (newDocRef) {
             document.getElementById("modalTitle").textContent = "Task Created Successfully!";
@@ -419,19 +548,22 @@ function setupApp() {
         window.electronAPI.printLabel({ silent: false, printBackground: true, deviceName: '' });
     });
     
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        const activeTimers = document.querySelectorAll('.timer-display.active .time');
+        activeTimers.forEach(timeEl => {
+            const timerDisplay = timeEl.parentElement;
+            const productId = timerDisplay.dataset.productId;
+            const product = allProducts.find(p => p.id === productId);
+            if (product) {
+                const elapsedTime = calculateElapsedTime(product.history);
+                timeEl.textContent = formatElapsedTime(elapsedTime);
+            }
+        });
+    }, 1000);
+    
     if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     openTab('Dashboard');
-}
-
-function openTab(targetTabName) {
-    document.querySelectorAll(".tab-content").forEach(tc => tc.classList.remove('active'));
-    document.querySelectorAll(".tab-button").forEach(tb => tb.classList.remove('active'));
-    const activeTabContent = document.getElementById(targetTabName);
-    if (activeTabContent) activeTabContent.classList.add('active');
-    const activeButton = document.querySelector(`.tab-button[data-tab-target="${targetTabName}"]`);
-    if (activeButton) activeButton.classList.add('active');
-    if (targetTabName === 'Dashboard') applyFilters();
-    else if (targetTabName === 'Completed') applyCompletedFilters();
 }
 
 document.addEventListener('DOMContentLoaded', setupApp);
