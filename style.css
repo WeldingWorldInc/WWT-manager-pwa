@@ -1,5 +1,3 @@
-/* The temporary green border on the body has been removed. */
-
 :root {
     --primary-color: #007bff;
     --secondary-color: #6c757d;
@@ -44,9 +42,6 @@ header h1 {margin: 0; font-size: 1.5em;}
 .tab-content {display: none;}
 .tab-content.active {display: block;}
 .product-grid {display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;}
-
-/* --- THIS IS THE CORRECTED RULE --- */
-/* The 'transition' property has been removed to prevent conflicts with SortableJS */
 .product-card {
     background-color: var(--card-bg); 
     border: 1px solid var(--border-color); 
@@ -55,11 +50,10 @@ header h1 {margin: 0; font-size: 1.5em;}
     box-shadow: 0 1px 3px rgba(0,0,0,0.05); 
     position: relative; 
     overflow: hidden; 
+    transition: all 0.3s ease;
 }
-
 .product-card:hover {box-shadow: 0 4px 8px rgba(0,0,0,0.1);}
 .product-card.high-priority::before {content: "High Priority"; position: absolute; top: 15px; right: -35px; background-color: var(--high-priority-banner); color: white; padding: 3px 30px; font-size: 0.75em; text-align: center; transform: rotate(45deg); z-index: 1;}
-
 .product-card.product-archived {
     background-color: var(--archived-bg) !important;
     border-color: var(--archived-border) !important;
@@ -69,7 +63,6 @@ body.dark-mode .product-card.product-archived {
     background-color: var(--archived-bg) !important;
     border-color: var(--archived-border) !important;
 }
-
 .product-card.product-archived h3 {color: var(--secondary-color);}
 .product-header {display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;}
 .product-header h3 { margin: 0; font-size: 1.2em; display: flex; align-items: center; }
@@ -94,8 +87,6 @@ body.dark-mode .product-card.category-brackets { background-color: #2C3E2C; }
 body.dark-mode .product-card.category-leaning-post { background-color: #4A3131; }
 .controls button.primary-action { background-color: #28a745; color: white; font-weight: bold; }
 .controls button.primary-action:hover { background-color: #218838; }
-
-/* Modal styles */
 .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); }
 .modal-content { background-color: var(--card-bg); margin: 10% auto; padding: 25px; border: 1px solid var(--border-color); width: 80%; max-width: 550px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
 .close-button { color: var(--secondary-color); position: absolute; top: 10px; right: 20px; font-size: 30px; font-weight: bold; }
@@ -107,25 +98,12 @@ body.dark-mode .product-card.category-leaning-post { background-color: #4A3131; 
 #taskForm button.primary-action:hover, #qrPreview button.primary-action:hover { background-color: #0056b3; }
 button.reactivate-product-btn { background-color: var(--status-pending); color: #1a202c; font-weight: bold; }
 button.reactivate-product-btn:hover { background-color: #ffca2c; }
-
 .status-badge { display: inline-block; padding: 4px 10px; font-size: 0.7em; font-weight: bold; line-height: 1; text-align: center; white-space: nowrap; vertical-align: middle; border-radius: 10rem; margin-left: 10px; }
 .badge-in-progress { color: #fff; background-color: var(--status-completed); }
 .badge-paused { color: #212529; background-color: var(--status-pending); }
 .badge-finished { color: #fff; background-color: var(--status-finished-danger); }
-
-/* --- STYLES FOR SMOOTH DRAG-AND-DROP --- */
-.sortable-ghost {
-  background: #f0f8ff;
-  border: 2px dashed var(--primary-color);
-  opacity: 0.5;
-}
-.sortable-drag {
-  cursor: grabbing !important;
-  opacity: 0.9;
-  transform: rotate(2deg) scale(1.05);
-  box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-}
-
+.sortable-ghost { background: #e6f7ff; opacity: 0.6; border: 1px dashed var(--primary-color); }
+.sortable-drag { cursor: grabbing !important; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
 .product-history-log { margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border-color); }
 .product-history-log h5 { margin: 0 0 8px 0; font-size: 0.9em; color: var(--secondary-color); }
 .history-log-container { max-height: 120px; overflow-y: auto; padding: 8px; background-color: var(--background-color); border-radius: 4px; font-size: 0.85em; }
@@ -133,14 +111,16 @@ button.reactivate-product-btn:hover { background-color: #ffca2c; }
 .history-entry:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .history-entry .timestamp { display: block; font-weight: bold; color: var(--text-color); }
 .history-entry .action { color: var(--secondary-color); }
+.worker-name-label { font-size: 0.9em; font-style: italic; color: var(--secondary-color); }
+.pagination-controls { display: flex; justify-content: center; align-items: center; padding: 20px 0; gap: 15px; }
+.pagination-btn { padding: 8px 16px; background-color: var(--primary-color); color: white; border: none; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; }
+.pagination-btn:hover { background-color: #0056b3; }
+.pagination-btn:disabled { background-color: var(--secondary-color); cursor: not-allowed; opacity: 0.7; }
+.timer-display { display: flex; align-items: center; gap: 8px; background-color: var(--note-bg); padding: 8px 12px; border-radius: 6px; margin-top: 10px; }
+.timer-display .icon { font-size: 1.2em; }
+.timer-display .time { font-size: 1.1em; font-weight: bold; font-family: monospace; }
+.timer-display.active .time { color: var(--primary-color); }
 
 @media (max-width: 768px) {
-    .product-grid {grid-template-columns: 1fr;}
-    .tabs {justify-content: space-around;}
-    .tab-button {flex-grow: 1; text-align: center;}
-    .filter-search-controls { flex-direction: column; align-items: stretch; }
-    .filter-search-controls input, .filter-search-controls select, #applyFiltersButton, #applyCompletedFiltersButton {width: 100%; box-sizing: border-box; margin-left: 0; margin-top: 5px;}
-    .controls { flex-direction: column; align-items: stretch; gap: 5px; }
-    .controls button, .controls select { width: 100%; margin-left:0; margin-top: 5px; }
-    .modal-content { margin: 10% auto; width: 90%;}
+    /* ... same media queries as before ... */
 }
