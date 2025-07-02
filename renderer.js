@@ -1,4 +1,4 @@
-// renderer.js
+// manager/renderer.js
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -17,6 +17,8 @@ window.electronAPI.getStyleCss().then(css => {
 // --- Global Variables & Constants ---
 const TASK_COLLECTION = 'manufacturingTasks';
 const LAYOUT_DOC_PATH = 'dashboardSettings/mainLayout';
+const productionStages = ["Folding", "Welding 'MIG'", "Welding 'TIG'", "Painting/Checking"];
+const stageColors = ['#BDE0FE', '#FFDDC1', '#C1FFD7', '#F3C1FF']; // Light Blue, Peach, Mint, Lavender
 let allProducts = [];
 let customTaskOrder = [];
 let sortableInstance = null;
@@ -47,19 +49,55 @@ try {
 } catch (error) { console.error("Error enabling Firestore persistence: ", error); }
 auth = getAuth(firebaseApp);
 
+function injectProgressBarStyles() {
+    const styleId = 'progress-bar-styles';
+    if (document.getElementById(styleId)) return; 
+
+    const css = `
+        .stage-progression-section { display: flex; flex-direction: column; gap: 12px; margin: 15px 0; }
+        .progress-stepper { display: flex; width: 100%; height: 40px; background-color: var(--secondary-bg-color, #e0e0e0); border-radius: 8px; border: 1px solid var(--border-color, #ccc); overflow: hidden; }
+        .progress-stepper .step { flex: 1; display: flex; justify-content: center; align-items: center; color: var(--primary-text-color, #333); font-size: 0.75rem; font-weight: 600; border-right: 1px solid var(--border-color, #ccc); transition: background-color 0.4s ease; }
+        .progress-stepper .step:last-child { border-right: none; }
+        .progress-stepper .step.is-complete { color: #202020; }
+        .product-qr-code-wrapper { align-self: center; background-color: white; padding: 5px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .product-qr-code-wrapper img { display: block; width: 90px; height: 90px; }
+    `;
+    const styleElement = document.createElement('style');
+    styleElement.id = styleId;
+    styleElement.innerHTML = css;
+    document.head.appendChild(styleElement);
+}
+
 // --- HELPER FUNCTIONS ---
+// ############# CORE CHANGE IS IN THIS FUNCTION #############
 function getProductionStatus(product) {
     if (!product || !product.history || product.history.length === 0) return 'pending';
+
+    // Find the last relevant action from history.
+    // We add "completed" to the list of keywords to recognize the new stage events.
     const lastRelevantAction = [...product.history].reverse().find(h => {
         const action = h.action.toLowerCase();
-        return action.includes('started') || action.includes('resumed') || action.includes('paused') || action.includes('finished') || action.includes('reactivated');
+        return action.includes('started') || 
+               action.includes('resumed') || 
+               action.includes('paused') || 
+               action.includes('finished') || 
+               action.includes('reactivated') ||
+               action.includes('completed'); // This is the key addition
     });
+
     if (!lastRelevantAction) return 'pending';
+    
     const status = lastRelevantAction.action.toLowerCase();
+    
+    // Check for terminal states first.
     if (status.includes('finished')) return 'finished';
     if (status.includes('paused')) return 'paused';
+    
+    // Any other relevant action means the task is in progress.
     return 'in-progress';
 }
+// ############# END OF CORE CHANGE #############
+
 
 function getLastWorkerName(product) {
     if (!product || !product.history || product.history.length === 0) return 'N/A';
@@ -335,6 +373,37 @@ function createProductCard(product) {
     const workerName = getLastWorkerName(product);
     const lastUpdateTime = product.lastUpdatedAt ? product.lastUpdatedAt.toLocaleString() : "N/A";
     
+    let stageProgressionHtml = '';
+    if (product.stages && Array.isArray(product.stages)) {
+        const stages = product.stages;
+        const currentIndex = product.currentStageIndex !== undefined ? product.currentStageIndex : 0;
+
+        const stagesDisplayHtml = `
+            <div class="progress-stepper">
+                ${stages.map((stage, index) => {
+                    const isComplete = index < currentIndex;
+                    const style = isComplete ? `style="background-color: ${stageColors[index % stageColors.length]};"` : '';
+                    return `<div class="step ${isComplete ? 'is-complete' : ''}" ${style}>${stage}</div>`;
+                }).join('')}
+            </div>
+        `;
+        
+        const qr = qrcode(4, 'L');
+        qr.addData(product.qrId);
+        qr.make();
+        const qrCodeDataUrl = qr.createDataURL(4, 4);
+        const qrCodeImageHtml = `<img src="${qrCodeDataUrl}" alt="QR Code for ${product.qrId}">`;
+
+        stageProgressionHtml = `
+            <div class="stage-progression-section">
+                ${stagesDisplayHtml}
+                <div class="product-qr-code-wrapper">
+                    ${qrCodeImageHtml}
+                </div>
+            </div>
+        `;
+    }
+
     const timerHtml = `<div class="timer-display" data-product-id="${product.id}"><span class="icon">🕒</span><span class="label">Active Time:</span><span class="time">00:00:00</span></div>`;
     const notesHtml = `<div class="product-notes"><h5>Notes:</h5><textarea id="notes-input-${product.id}">${product.notes || ''}</textarea><button class="save-notes-btn">Save Notes</button></div>`;
     let historyLogHtml = '';
@@ -345,7 +414,7 @@ function createProductCard(product) {
     const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
     const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
         
-    return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}"><div class="product-header"><h3>${product.boatName || 'Unknown Product'} ${statusBadgeHtml}</h3><div>${priorityButtonHtml} ${archiveButtonHtml}</div></div><p><strong>Current Status:</strong> ${lastAction}</p><p><strong>Worker:</strong> ${workerName}</p><p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p><p><small>Last Updated: ${lastUpdateTime}</small></p>${timerHtml}${notesHtml}${historyLogHtml}</div>`;
+    return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}"><div class="product-header"><h3>${product.boatName || 'Unknown Product'} ${statusBadgeHtml}</h3><div>${priorityButtonHtml} ${archiveButtonHtml}</div></div><p><strong>Current Status:</strong> ${lastAction}</p><p><strong>Worker:</strong> ${workerName}</p><p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p><p><small>Last Updated: ${lastUpdateTime}</small></p>${stageProgressionHtml}${timerHtml}${notesHtml}${historyLogHtml}</div>`;
 }
 
 function attachEventListenersToCard(productCardElement, productId) {
@@ -391,6 +460,8 @@ function openTab(targetTabName) {
 }
 
 function setupApp() {
+    injectProgressBarStyles();
+
     document.getElementById('darkModeToggle').addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
         localStorage.setItem('darkMode', isDarkMode);
@@ -444,7 +515,20 @@ function setupApp() {
         const category = event.target.category.value;
         const notes = event.target.notes.value;
         const qrId = `WWT-${Date.now()}`;
-        const newTask = { boatName, category, notes, qrId, systemStatus: "active", isHighPriority: false, lastUpdatedAt: serverTimestamp(), history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }] };
+        
+        const newTask = { 
+            boatName, 
+            category, 
+            notes, 
+            qrId, 
+            systemStatus: "active", 
+            isHighPriority: false, 
+            lastUpdatedAt: serverTimestamp(), 
+            history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }],
+            stages: productionStages,
+            currentStageIndex: 0
+        };
+
         const newDocRef = await createNewTaskInFirestore(newTask);
         if (newDocRef) {
             document.getElementById("modalTitle").textContent = "Task Created Successfully!";
