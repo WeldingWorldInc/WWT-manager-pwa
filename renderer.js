@@ -18,7 +18,7 @@ window.electronAPI.getStyleCss().then(css => {
 const TASK_COLLECTION = 'manufacturingTasks';
 const LAYOUT_DOC_PATH = 'dashboardSettings/mainLayout';
 const productionStages = ["Folding", "Welding 'MIG'", "Welding 'TIG'", "Painting/Checking"];
-const stageColors = ['#BDE0FE', '#FFDDC1', '#C1FFD7', '#F3C1FF']; // Light Blue, Peach, Mint, Lavender
+const stageColors = ['#BDE0FE', '#FFDDC1', '#C1FFD7', '#F3C1FF'];
 let allProducts = [];
 let customTaskOrder = [];
 let sortableInstance = null;
@@ -69,42 +69,6 @@ function injectProgressBarStyles() {
 }
 
 // --- HELPER FUNCTIONS ---
-// ############# CORE CHANGE IS IN THIS FUNCTION #############
-function getProductionStatus(product) {
-    if (!product || !product.history || product.history.length === 0) return 'pending';
-
-    // Find the last relevant action from history.
-    // We add "completed" to the list of keywords to recognize the new stage events.
-    const lastRelevantAction = [...product.history].reverse().find(h => {
-        const action = h.action.toLowerCase();
-        return action.includes('started') || 
-               action.includes('resumed') || 
-               action.includes('paused') || 
-               action.includes('finished') || 
-               action.includes('reactivated') ||
-               action.includes('completed'); // This is the key addition
-    });
-
-    if (!lastRelevantAction) return 'pending';
-    
-    const status = lastRelevantAction.action.toLowerCase();
-    
-    // Check for terminal states first.
-    if (status.includes('finished')) return 'finished';
-    if (status.includes('paused')) return 'paused';
-    
-    // Any other relevant action means the task is in progress.
-    return 'in-progress';
-}
-// ############# END OF CORE CHANGE #############
-
-
-function getLastWorkerName(product) {
-    if (!product || !product.history || product.history.length === 0) return 'N/A';
-    const lastWorkerEvent = [...product.history].reverse().find(h => h.worker && h.worker.toLowerCase() !== 'manager');
-    return lastWorkerEvent ? lastWorkerEvent.worker : 'N/A';
-}
-
 function formatElapsedTime(milliseconds) {
     const totalSeconds = Math.floor(milliseconds / 1000);
     const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
@@ -233,8 +197,8 @@ function updateAllTimers() {
         const product = allProducts.find(p => p.id === productId);
         if (product) {
             const timeElement = timerEl.querySelector('.time');
-            const productionStatus = getProductionStatus(product);
-            timerEl.classList.toggle('active', productionStatus === 'in-progress');
+            const isFinished = product.stages && product.currentStageIndex >= product.stages.length;
+            timerEl.classList.toggle('active', !isFinished);
             const elapsedTime = calculateElapsedTime(product.history);
             timeElement.textContent = formatElapsedTime(elapsedTime);
         }
@@ -251,7 +215,7 @@ function renderAll() {
 function renderDashboardStats() {
     const statsElement = document.getElementById('dashboardStats');
     if (!statsElement) return;
-    const totalActive = allProducts.filter(p => p.systemStatus === 'active' && (getProductionStatus(p) === 'in-progress' || getProductionStatus(p) === 'paused')).length;
+    const totalActive = allProducts.filter(p => p.systemStatus === 'active').length;
     const totalArchived = allProducts.filter(p => p.systemStatus === 'archived').length;
     statsElement.innerHTML = `
         <div class="stat-card"><h4>Total Active</h4><p>${totalActive}</p></div>
@@ -352,32 +316,19 @@ function renderProductGrid(productsToRender, gridId) {
     }
 }
 
+// ############# CORE CHANGE IS IN THIS FUNCTION #############
 function createProductCard(product) {
     let cardClass = "product-card";
     if (product.category === 'Tanks') cardClass += " category-tanks";
     if (product.isHighPriority && product.systemStatus === 'active') cardClass += " high-priority";
     if (product.systemStatus === 'archived') { cardClass += " product-archived"; } 
     
-    let statusBadgeHtml = '';
-    if (product.systemStatus === 'active') {
-        const productionStatus = getProductionStatus(product);
-        switch (productionStatus) {
-            case 'in-progress': statusBadgeHtml = '<span class="status-badge badge-in-progress">In Progress</span>'; break;
-            case 'paused': statusBadgeHtml = '<span class="status-badge badge-paused">Paused</span>'; break;
-            case 'finished': statusBadgeHtml = '<span class="status-badge badge-finished">Finished</span>'; break;
-        }
-    }
-
-    const lastActionEntry = product.history?.length ? product.history[product.history.length - 1] : { action: "No Status", worker: "N/A" };
-    const lastAction = lastActionEntry.action;
-    const workerName = getLastWorkerName(product);
     const lastUpdateTime = product.lastUpdatedAt ? product.lastUpdatedAt.toLocaleString() : "N/A";
     
     let stageProgressionHtml = '';
     if (product.stages && Array.isArray(product.stages)) {
         const stages = product.stages;
         const currentIndex = product.currentStageIndex !== undefined ? product.currentStageIndex : 0;
-
         const stagesDisplayHtml = `
             <div class="progress-stepper">
                 ${stages.map((stage, index) => {
@@ -387,13 +338,11 @@ function createProductCard(product) {
                 }).join('')}
             </div>
         `;
-        
         const qr = qrcode(4, 'L');
         qr.addData(product.qrId);
         qr.make();
         const qrCodeDataUrl = qr.createDataURL(4, 4);
         const qrCodeImageHtml = `<img src="${qrCodeDataUrl}" alt="QR Code for ${product.qrId}">`;
-
         stageProgressionHtml = `
             <div class="stage-progression-section">
                 ${stagesDisplayHtml}
@@ -414,7 +363,18 @@ function createProductCard(product) {
     const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
     const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
         
-    return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}"><div class="product-header"><h3>${product.boatName || 'Unknown Product'} ${statusBadgeHtml}</h3><div>${priorityButtonHtml} ${archiveButtonHtml}</div></div><p><strong>Current Status:</strong> ${lastAction}</p><p><strong>Worker:</strong> ${workerName}</p><p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p><p><small>Last Updated: ${lastUpdateTime}</small></p>${stageProgressionHtml}${timerHtml}${notesHtml}${historyLogHtml}</div>`;
+    return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}">
+                <div class="product-header">
+                    <h3>${product.boatName || 'Unknown Product'}</h3>
+                    <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
+                </div>
+                <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
+                <p><small>Last Updated: ${lastUpdateTime}</small></p>
+                ${stageProgressionHtml}
+                ${timerHtml}
+                ${notesHtml}
+                ${historyLogHtml}
+            </div>`;
 }
 
 function attachEventListenersToCard(productCardElement, productId) {
@@ -429,7 +389,7 @@ function attachEventListenersToCard(productCardElement, productId) {
     productCardElement.querySelector('.archive-product-btn')?.addEventListener('click', async () => {
         const confirmed = await showConfirm(`Are you sure you want to archive "${product.boatName || product.id}"?`);
         if (confirmed) {
-            const newHistoryEntry = { timestamp: Timestamp.now(), action: `Product status changed to Completed (Archived) by Manager`, worker: "Manager" };
+            const newHistoryEntry = { timestamp: Timestamp.now(), action: `Task has been marked as Completed by Manager`, worker: "Manager" };
             await updateProductInFirestore(productId, { systemStatus: 'archived', history: [...(product.history || []), newHistoryEntry] });
         }
     });
