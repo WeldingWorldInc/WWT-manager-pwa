@@ -69,6 +69,12 @@ function injectProgressBarStyles() {
 }
 
 // --- HELPER FUNCTIONS ---
+function getLastWorkerName(product) {
+    if (!product || !product.history || product.history.length === 0) return 'N/A';
+    const lastWorkerEvent = [...product.history].reverse().find(h => h.worker && h.worker.toLowerCase() !== 'manager');
+    return lastWorkerEvent ? lastWorkerEvent.worker : 'N/A';
+}
+
 function formatElapsedTime(milliseconds) {
     const totalSeconds = Math.floor(milliseconds / 1000);
     const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
@@ -133,6 +139,7 @@ onAuthStateChanged(auth, (user) => {
 
 
 // --- Firestore Data Handling ---
+// ############# CORE CHANGE IS IN THIS FUNCTION #############
 function loadDataFromFirestore() {
     if (!currentUserId) return;
     if (unsubscribeFromLayout) unsubscribeFromLayout();
@@ -149,12 +156,13 @@ function loadDataFromFirestore() {
     if (unsubscribeFromProducts) unsubscribeFromProducts();
     const productsCollectionRef = collection(db, TASK_COLLECTION);
     const q = query(productsCollectionRef); 
+    
     unsubscribeFromProducts = onSnapshot(q, (querySnapshot) => {
         const firestoreProducts = [];
         querySnapshot.forEach((docSnapshot) => {
             const productData = docSnapshot.data();
             const processedHistory = (productData.history || []).map(hEntry => ({...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }));
-            firestoreProducts.push({ id: docSnapshot.id, ...productData, history: processedHistory, isHighPriority: productData.isHighPriority || false, notes: productData.notes || '', systemStatus: productData.systemStatus || 'active', category: productData.category || 'Unknown', lastUpdatedAt: productData.lastUpdatedAt?.toDate ? productData.lastUpdatedAt.toDate() : null });
+            firestoreProducts.push({ id: docSnapshot.id, ...productData, history: processedHistory });
         });
         allProducts = firestoreProducts;
         renderAll();
@@ -172,7 +180,7 @@ async function updateTaskOrderInFirestore(newOrder) {
 
 async function updateProductInFirestore(productId, updates) {
     const productRef = doc(db, TASK_COLLECTION, productId);
-    const firestoreUpdates = { ...updates, lastUpdatedAt: Timestamp.now() };
+    const firestoreUpdates = { ...updates, lastUpdatedAt: serverTimestamp() };
     try {
         await updateDoc(productRef, firestoreUpdates);
     } catch (error) { console.error("Error updating product in Firestore: ", error); }
@@ -234,7 +242,7 @@ function applyFilters() {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
     
-    const highPriorityTasks = filtered.filter(p => p.isHighPriority).sort((a, b) => (b.lastUpdatedAt?.getTime() || 0) - (a.lastUpdatedAt?.getTime() || 0));
+    const highPriorityTasks = filtered.filter(p => p.isHighPriority).sort((a, b) => (b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0));
     const normalPriorityTasks = filtered.filter(p => !p.isHighPriority);
     
     const productMap = new Map(normalPriorityTasks.map(p => [p.id, p]));
@@ -246,7 +254,7 @@ function applyFilters() {
         }
     });
     
-    const remainingNormalTasks = [...productMap.values()].sort((a, b) => ((b.lastUpdatedAt?.getTime() || 0) - (a.lastUpdatedAt?.getTime() || 0)));
+    const remainingNormalTasks = [...productMap.values()].sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const finalProductList = [...highPriorityTasks, ...customSortedNormalTasks, ...remainingNormalTasks];
     
     renderProductGrid(finalProductList, 'allProductsView');
@@ -263,7 +271,7 @@ function applyCompletedFilters() {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
     
-    filtered.sort((a, b) => ((b.lastUpdatedAt?.getTime() || 0) - (a.lastUpdatedAt?.getTime() || 0)));
+    filtered.sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const totalPages = Math.ceil(filtered.length / TASKS_PER_PAGE);
     if (completedCurrentPage > totalPages && totalPages > 0) completedCurrentPage = totalPages;
     else if (completedCurrentPage < 1) completedCurrentPage = 1;
@@ -316,14 +324,13 @@ function renderProductGrid(productsToRender, gridId) {
     }
 }
 
-// ############# CORE CHANGE IS IN THIS FUNCTION #############
 function createProductCard(product) {
     let cardClass = "product-card";
     if (product.category === 'Tanks') cardClass += " category-tanks";
     if (product.isHighPriority && product.systemStatus === 'active') cardClass += " high-priority";
     if (product.systemStatus === 'archived') { cardClass += " product-archived"; } 
     
-    const lastUpdateTime = product.lastUpdatedAt ? product.lastUpdatedAt.toLocaleString() : "N/A";
+    const lastUpdateTime = product.lastUpdatedAt?.toDate ? product.lastUpdatedAt.toDate().toLocaleString() : "N/A";
     
     let stageProgressionHtml = '';
     if (product.stages && Array.isArray(product.stages)) {
