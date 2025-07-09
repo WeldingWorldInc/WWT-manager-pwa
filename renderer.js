@@ -49,8 +49,8 @@ try {
 } catch (error) { console.error("Error enabling Firestore persistence: ", error); }
 auth = getAuth(firebaseApp);
 
-function injectProgressBarStyles() {
-    const styleId = 'progress-bar-styles';
+function injectAppStyles() {
+    const styleId = 'app-styles';
     if (document.getElementById(styleId)) return; 
 
     const css = `
@@ -59,8 +59,83 @@ function injectProgressBarStyles() {
         .progress-stepper .step { flex: 1; display: flex; justify-content: center; align-items: center; color: var(--primary-text-color, #333); font-size: 0.75rem; font-weight: 600; border-right: 1px solid var(--border-color, #ccc); transition: background-color 0.4s ease; }
         .progress-stepper .step:last-child { border-right: none; }
         .progress-stepper .step.is-complete { color: #202020; }
-        .product-qr-code-wrapper { align-self: center; background-color: white; padding: 5px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .product-qr-code-wrapper { align-self: center; background-color: white; padding: 5px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; }
         .product-qr-code-wrapper img { display: block; width: 90px; height: 90px; }
+        .timer-display .time { transition: color 0.3s ease; }
+        .timer-display.timer-active .time {
+            color: #22c55e; /* Green */
+            font-weight: bold;
+        }
+        .timer-display.timer-paused .time {
+            color: #ef4444; /* Red */
+            font-weight: bold;
+            animation: pulse-red 1.5s infinite ease-in-out;
+        }
+        .modal {
+            display: none; 
+            position: fixed; 
+            z-index: 1001; 
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 400px;
+            border-radius: 8px;
+            text-align: center;
+            position: relative;
+        }
+        .modal-content .close-button {
+            color: #aaa;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .modal-content .close-button:hover,
+        .modal-content .close-button:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        #largeQrCodeContainer {
+            padding: 25px;
+            display: flex;
+            justify-content: center;
+        }
+        #largeQrCodeContainer img {
+             width: 256px !important;
+             height: 256px !important;
+        }
+        #downloadQrBtn {
+            background-color: #3b82f6;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        #downloadQrBtn:hover {
+            background-color: #2563eb;
+        }
+        @keyframes pulse-red {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
     `;
     const styleElement = document.createElement('style');
     styleElement.id = styleId;
@@ -83,26 +158,30 @@ function formatElapsedTime(milliseconds) {
     return `${hours}:${minutes}:${seconds}`;
 }
 
-function calculateElapsedTime(history) {
+function calculateElapsedTime(history, status) {
     if (!history) return 0;
     let totalMilliseconds = 0;
     let lastStartTime = null;
+
     for (const event of history) {
+        if (!event.timestamp || typeof event.timestamp.getTime !== 'function') continue;
+
         const action = event.action.toLowerCase();
-        if (event.timestamp && typeof event.timestamp.getTime === 'function') {
-            if ((action.includes('started') || action.includes('resumed') || action.includes('reactivated')) && !lastStartTime) {
-                lastStartTime = event.timestamp.getTime();
-            } else if ((action.includes('paused') || action.includes('finished')) && lastStartTime) {
-                totalMilliseconds += event.timestamp.getTime() - lastStartTime;
-                lastStartTime = null;
-            }
+        if ((action.includes('started') || action.includes('resumed') || action.includes('reactivated')) && !lastStartTime) {
+            lastStartTime = event.timestamp.getTime();
+        } else if ((action.includes('paused') || action.includes('finished') || action.includes('completed')) && lastStartTime) {
+            totalMilliseconds += event.timestamp.getTime() - lastStartTime;
+            lastStartTime = null;
         }
     }
-    if (lastStartTime) {
+
+    if (lastStartTime && status === 'started') {
         totalMilliseconds += Date.now() - lastStartTime;
     }
+
     return totalMilliseconds;
 }
+
 
 function showAlert(message, title = 'Alert', type = 'info') {
     if (window.electronAPI && window.electronAPI.showAlert) {
@@ -139,7 +218,6 @@ onAuthStateChanged(auth, (user) => {
 
 
 // --- Firestore Data Handling ---
-// ############# CORE CHANGE IS IN THIS FUNCTION #############
 function loadDataFromFirestore() {
     if (!currentUserId) return;
     if (unsubscribeFromLayout) unsubscribeFromLayout();
@@ -205,9 +283,16 @@ function updateAllTimers() {
         const product = allProducts.find(p => p.id === productId);
         if (product) {
             const timeElement = timerEl.querySelector('.time');
-            const isFinished = product.stages && product.currentStageIndex >= product.stages.length;
-            timerEl.classList.toggle('active', !isFinished);
-            const elapsedTime = calculateElapsedTime(product.history);
+
+            timerEl.classList.remove('timer-active', 'timer-paused');
+
+            if (product.taskStatus === 'started') {
+                timerEl.classList.add('timer-active');
+            } else if (product.taskStatus === 'paused') {
+                timerEl.classList.add('timer-paused');
+            }
+
+            const elapsedTime = calculateElapsedTime(product.history, product.taskStatus);
             timeElement.textContent = formatElapsedTime(elapsedTime);
         }
     });
@@ -353,14 +438,21 @@ function createProductCard(product) {
         stageProgressionHtml = `
             <div class="stage-progression-section">
                 ${stagesDisplayHtml}
-                <div class="product-qr-code-wrapper">
+                <div class="product-qr-code-wrapper" data-qr-id="${product.qrId}">
                     ${qrCodeImageHtml}
                 </div>
             </div>
         `;
     }
 
-    const timerHtml = `<div class="timer-display" data-product-id="${product.id}"><span class="icon">🕒</span><span class="label">Active Time:</span><span class="time">00:00:00</span></div>`;
+    let timerClass = '';
+    if (product.taskStatus === 'started') {
+        timerClass = 'timer-active';
+    } else if (product.taskStatus === 'paused') {
+        timerClass = 'timer-paused';
+    }
+    const timerHtml = `<div class="timer-display ${timerClass}" data-product-id="${product.id}"><span class="icon">🕒</span><span class="label">Active Time:</span><span class="time">00:00:00</span></div>`;
+    
     const notesHtml = `<div class="product-notes"><h5>Notes:</h5><textarea id="notes-input-${product.id}">${product.notes || ''}</textarea><button class="save-notes-btn">Save Notes</button></div>`;
     let historyLogHtml = '';
     if (product.history && product.history.length > 0) {
@@ -370,12 +462,15 @@ function createProductCard(product) {
     const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
     const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
         
+    const workerDisplayHtml = `<p><strong>Current Worker:</strong> ${product.currentWorker || 'N/A'}</p>`;
+
     return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}">
                 <div class="product-header">
                     <h3>${product.boatName || 'Unknown Product'}</h3>
                     <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
                 </div>
                 <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
+                ${workerDisplayHtml} 
                 <p><small>Last Updated: ${lastUpdateTime}</small></p>
                 ${stageProgressionHtml}
                 ${timerHtml}
@@ -412,6 +507,57 @@ function attachEventListenersToCard(productCardElement, productId) {
         const newHistoryEntry = { timestamp: Timestamp.now(), action: `Priority changed to ${newPriority ? 'High' : 'Normal'}.`, worker: "Manager" };
         await updateProductInFirestore(productId, { isHighPriority: newPriority, history: [...(product.history || []), newHistoryEntry] });
     });
+    productCardElement.querySelector('.product-qr-code-wrapper')?.addEventListener('click', (e) => {
+        const qrId = e.currentTarget.dataset.qrId;
+        const modal = document.getElementById('qrCodeModal');
+        const container = document.getElementById('largeQrCodeContainer');
+        const downloadBtn = document.getElementById('downloadQrBtn');
+        if (modal && container && downloadBtn) {
+            container.innerHTML = '';
+            const qr = qrcode(4, 'L');
+            qr.addData(qrId);
+            qr.make();
+            const imgTag = qr.createImgTag(10, 10);
+            container.innerHTML = imgTag;
+            
+            const qrDataUrl = container.querySelector('img').src;
+            downloadBtn.onclick = () => {
+                const a = document.createElement('a');
+                a.href = qrDataUrl;
+                a.download = `${qrId}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            };
+            
+            modal.style.display = 'flex';
+        }
+    });
+}
+
+function injectQrModal() {
+    if (document.getElementById('qrCodeModal')) return;
+    const modalHtml = `
+        <div id="qrCodeModal" class="modal">
+            <div class="modal-content">
+                <span class="close-button">&times;</span>
+                <h4>Task QR Code</h4>
+                <div id="largeQrCodeContainer"></div>
+                <button id="downloadQrBtn">Download QR</button>
+            </div>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    const modal = document.getElementById('qrCodeModal');
+    const closeBtn = modal.querySelector('.close-button');
+    
+    closeBtn.onclick = () => modal.style.display = 'none';
+    window.onclick = (event) => {
+        if (event.target == modal) {
+            modal.style.display = 'none';
+        }
+    };
 }
 
 function openTab(targetTabName) {
@@ -427,7 +573,8 @@ function openTab(targetTabName) {
 }
 
 function setupApp() {
-    injectProgressBarStyles();
+    injectAppStyles();
+    injectQrModal(); 
 
     document.getElementById('darkModeToggle').addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -493,7 +640,10 @@ function setupApp() {
             lastUpdatedAt: serverTimestamp(), 
             history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }],
             stages: productionStages,
-            currentStageIndex: 0
+            currentStageIndex: 0,
+            isTaskFinished: false,
+            taskStatus: 'pending',
+            currentWorker: 'None'
         };
 
         const newDocRef = await createNewTaskInFirestore(newTask);
