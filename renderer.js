@@ -2,8 +2,8 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { 
-    initializeFirestore, memoryLocalCache, collection, doc, addDoc, 
+import {
+    initializeFirestore, memoryLocalCache, collection, doc, addDoc,
     updateDoc, onSnapshot, query, Timestamp, orderBy, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -33,13 +33,13 @@ let timerInterval = null;
 
 // --- Firebase Configuration ---
 const firebaseConfig = {
-  apiKey: "AIzaSyAcCrY0xezlHpj2pMDbMnvwK_SPQWrXEas", 
-  authDomain: "worker-manager-communication.firebaseapp.com", 
-  projectId: "worker-manager-communication", 
-  storageBucket: "worker-manager-communication.firebasestorage.app", 
-  messagingSenderId: "817176426099", 
-  appId: "1:817176426099:web:691126f186edf2a2459c06", 
-  measurementId: "G-KZ1VPQ85BC" 
+  apiKey: "AIzaSyAcCrY0xezlHpj2pMDbMnvwK_SPQWrXEas",
+  authDomain: "worker-manager-communication.firebaseapp.com",
+  projectId: "worker-manager-communication",
+  storageBucket: "worker-manager-communication.firebasestorage.app",
+  messagingSenderId: "817176426099",
+  appId: "1:817176426099:web:691126f186edf2a2459c06",
+  measurementId: "G-KZ1VPQ85BC"
 };
 
 // --- FIREBASE INITIALIZATION ---
@@ -51,7 +51,7 @@ auth = getAuth(firebaseApp);
 
 function injectAppStyles() {
     const styleId = 'app-styles';
-    if (document.getElementById(styleId)) return; 
+    if (document.getElementById(styleId)) return;
 
     const css = `
         .stage-progression-section { display: flex; flex-direction: column; gap: 12px; margin: 15px 0; }
@@ -194,7 +194,7 @@ async function showConfirm(message, title = 'Confirm') {
     if (window.electronAPI && window.electronAPI.showConfirmDialog) {
         return await window.electronAPI.showConfirmDialog({ message, title });
     } else {
-        return confirm(message); 
+        return confirm(message);
     }
 }
 
@@ -210,7 +210,7 @@ onAuthStateChanged(auth, (user) => {
         if (authUserIdSpan) authUserIdSpan.textContent = "UserID: Not Signed In";
         if (unsubscribeFromProducts) unsubscribeFromProducts();
         if (unsubscribeFromLayout) unsubscribeFromLayout();
-        allProducts = []; 
+        allProducts = [];
         renderAll();
         signInAnonymously(auth).catch(error => console.error("Anonymous sign-in failed:", error));
     }
@@ -233,8 +233,8 @@ function loadDataFromFirestore() {
 
     if (unsubscribeFromProducts) unsubscribeFromProducts();
     const productsCollectionRef = collection(db, TASK_COLLECTION);
-    const q = query(productsCollectionRef); 
-    
+    const q = query(productsCollectionRef);
+
     unsubscribeFromProducts = onSnapshot(q, (querySnapshot) => {
         const firestoreProducts = [];
         querySnapshot.forEach((docSnapshot) => {
@@ -320,16 +320,16 @@ function applyFilters() {
     const categoryFilterSelect = document.getElementById('categoryFilter');
     const searchTerm = searchInput ? searchInput.value.toLowerCase() : "";
     const categoryFilter = categoryFilterSelect ? categoryFilterSelect.value : "";
-    
+
     let filtered = allProducts.filter(p => p.systemStatus === 'active');
     if (categoryFilter) { filtered = filtered.filter(p => p.category === categoryFilter); }
     if (searchTerm) {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
-    
+
     const highPriorityTasks = filtered.filter(p => p.isHighPriority).sort((a, b) => (b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0));
     const normalPriorityTasks = filtered.filter(p => !p.isHighPriority);
-    
+
     const productMap = new Map(normalPriorityTasks.map(p => [p.id, p]));
     const customSortedNormalTasks = [];
     customTaskOrder.forEach(taskId => {
@@ -338,10 +338,10 @@ function applyFilters() {
             productMap.delete(taskId);
         }
     });
-    
+
     const remainingNormalTasks = [...productMap.values()].sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const finalProductList = [...highPriorityTasks, ...customSortedNormalTasks, ...remainingNormalTasks];
-    
+
     renderProductGrid(finalProductList, 'allProductsView');
 }
 
@@ -355,12 +355,12 @@ function applyCompletedFilters() {
     if (searchTerm) {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
-    
+
     filtered.sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const totalPages = Math.ceil(filtered.length / TASKS_PER_PAGE);
     if (completedCurrentPage > totalPages && totalPages > 0) completedCurrentPage = totalPages;
     else if (completedCurrentPage < 1) completedCurrentPage = 1;
-    
+
     const startIndex = (completedCurrentPage - 1) * TASKS_PER_PAGE;
     const endIndex = startIndex + TASKS_PER_PAGE;
     const paginatedTasks = filtered.slice(startIndex, endIndex);
@@ -386,7 +386,7 @@ function renderProductGrid(productsToRender, gridId) {
     if (!gridElement) return;
 
     gridElement.innerHTML = productsToRender.length === 0 ? `<p style="text-align:center; color: var(--secondary-color);">No products to display.</p>` : productsToRender.map(p => createProductCard(p)).join('');
-    
+
     productsToRender.forEach(product => {
         const cardElement = document.getElementById(`product-${product.id}`);
         if (cardElement) attachEventListenersToCard(cardElement, product.id);
@@ -454,11 +454,46 @@ function createProductCard(product) {
     const timerHtml = `<div class="timer-display ${timerClass}" data-product-id="${product.id}"><span class="icon">🕒</span><span class="label">Active Time:</span><span class="time">00:00:00</span></div>`;
     
     const notesHtml = `<div class="product-notes"><h5>Notes:</h5><textarea id="notes-input-${product.id}">${product.notes || ''}</textarea><button class="save-notes-btn">Save Notes</button></div>`;
+    
     let historyLogHtml = '';
     if (product.history && product.history.length > 0) {
-        const reversedHistory = [...product.history].reverse();
-        historyLogHtml = `<div class="product-history-log"><h5>History Log</h5><div class="history-log-container">${reversedHistory.map(entry => `<div class="history-entry"><span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span><span class="action">${entry.action} <span class="worker-name-label">(by ${entry.worker || 'System'})</span></span></div>`).join('')}</div></div>`;
+        const processedHistory = product.history.map((entry, i, arr) => {
+            let actionText = `${entry.action} <span class="worker-name-label">(by ${entry.worker || 'System'})</span>`;
+
+            // --- FIX STARTS HERE ---
+            // The logic to calculate stage duration is corrected.
+            if (entry.action.toLowerCase().includes('completed by')) {
+                let stageBoundaryIndex = -1;
+                
+                // Find the event that marks the end of the *previous* stage or the task's creation.
+                // This correctly defines the start of the current stage's activities.
+                for (let j = i - 1; j >= 0; j--) {
+                    const prevAction = arr[j].action.toLowerCase();
+                    if (prevAction.includes('completed by') || prevAction.includes('task created by') || prevAction.includes('task reactivated by')) {
+                        stageBoundaryIndex = j;
+                        break;
+                    }
+                }
+                
+                // The actual start of our stage is the event *after* the boundary.
+                const stageStartIndex = stageBoundaryIndex + 1;
+                
+                // Slice the history array to get *all* events for this stage.
+                const stageHistorySlice = arr.slice(stageStartIndex, i + 1);
+                
+                // The existing calculateElapsedTime function now receives the correct slice of history.
+                const stageDuration = calculateElapsedTime(stageHistorySlice, 'paused'); 
+                
+                actionText += ` (Duration: ${formatElapsedTime(stageDuration)})`;
+            }
+            // --- FIX ENDS HERE ---
+            
+            return `<div class="history-entry"><span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span><span class="action">${actionText}</span></div>`;
+        });
+        
+        historyLogHtml = `<div class="product-history-log"><h5>History Log</h5><div class="history-log-container">${processedHistory.reverse().join('')}</div></div>`;
     }
+
     const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
     const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
         
@@ -519,7 +554,7 @@ function attachEventListenersToCard(productCardElement, productId) {
             qr.make();
             const imgTag = qr.createImgTag(10, 10);
             container.innerHTML = imgTag;
-            
+
             const qrDataUrl = container.querySelector('img').src;
             downloadBtn.onclick = () => {
                 const a = document.createElement('a');
@@ -529,7 +564,7 @@ function attachEventListenersToCard(productCardElement, productId) {
                 a.click();
                 document.body.removeChild(a);
             };
-            
+
             modal.style.display = 'flex';
         }
     });
@@ -548,10 +583,10 @@ function injectQrModal() {
         </div>
     `;
     document.body.insertAdjacentHTML('beforeend', modalHtml);
-    
+
     const modal = document.getElementById('qrCodeModal');
     const closeBtn = modal.querySelector('.close-button');
-    
+
     closeBtn.onclick = () => modal.style.display = 'none';
     window.onclick = (event) => {
         if (event.target == modal) {
@@ -574,7 +609,7 @@ function openTab(targetTabName) {
 
 function setupApp() {
     injectAppStyles();
-    injectQrModal(); 
+    injectQrModal();
 
     document.getElementById('darkModeToggle').addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -592,7 +627,7 @@ function setupApp() {
     document.getElementById('exportCsvButton').addEventListener('click', () => {
         showAlert("Export functionality not yet implemented.", "Info");
     });
-    
+
     document.getElementById('prevCompletedPage').addEventListener('click', () => {
         if (completedCurrentPage > 1) {
             completedCurrentPage--;
@@ -603,10 +638,10 @@ function setupApp() {
         completedCurrentPage++;
         applyCompletedFilters();
     });
-    
+
     const modal = document.getElementById("taskModal");
     const createTaskBtn = document.getElementById("createNewTaskBtn");
-    const closeBtn = document.querySelector(".modal-content .close-button");
+    const closeBtn = modal.querySelector(".modal-content .close-button");
     const taskForm = document.getElementById("taskForm");
     const qrPreview = document.getElementById("qrPreview");
     const qrCodeContainer = document.getElementById("qrCodeContainer");
@@ -624,20 +659,20 @@ function setupApp() {
     window.onclick = function(event) { if (event.target == modal) { modal.style.display = "none"; } };
 
     taskForm.addEventListener('submit', async (event) => {
-        event.preventDefault(); 
+        event.preventDefault();
         const boatName = event.target.boatName.value;
         const category = event.target.category.value;
         const notes = event.target.notes.value;
         const qrId = `WWT-${Date.now()}`;
-        
-        const newTask = { 
-            boatName, 
-            category, 
-            notes, 
-            qrId, 
-            systemStatus: "active", 
-            isHighPriority: false, 
-            lastUpdatedAt: serverTimestamp(), 
+
+        const newTask = {
+            boatName,
+            category,
+            notes,
+            qrId,
+            systemStatus: "active",
+            isHighPriority: false,
+            lastUpdatedAt: serverTimestamp(),
             history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }],
             stages: productionStages,
             currentStageIndex: 0,
@@ -648,8 +683,11 @@ function setupApp() {
 
         const newDocRef = await createNewTaskInFirestore(newTask);
         if (newDocRef) {
+            const newOrder = [newDocRef.id, ...customTaskOrder];
+            await updateTaskOrderInFirestore(newOrder);
+
             document.getElementById("modalTitle").textContent = "Task Created Successfully!";
-            taskForm.style.display = "none"; 
+            taskForm.style.display = "none";
             qrPreview.style.display = "block";
             qrCodeContainer.innerHTML = "";
             const qr = qrcode(4, 'L');
@@ -659,14 +697,56 @@ function setupApp() {
             qrIdText.textContent = qrId;
         }
     });
-    
+
     printQrBtn.addEventListener('click', () => {
-        window.electronAPI.printLabel({ silent: false, printBackground: true, deviceName: '' });
+        const qrCodeImage = qrCodeContainer.querySelector('img');
+        const qrId = qrIdText.textContent;
+
+        if (!qrCodeImage || !qrId) {
+            showAlert("QR Code data not found. Please create a task first.", "Error");
+            return;
+        }
+
+        const qrCodeDataUrl = qrCodeImage.src;
+
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'absolute';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        const printDocument = iframe.contentWindow.document;
+        printDocument.open();
+        printDocument.write(`
+            <html>
+                <head>
+                    <title>Print QR Code</title>
+                    <style>
+                        body { text-align: center; margin-top: 50px; }
+                        img { width: 250px; height: 250px; }
+                        p { font-family: sans-serif; font-size: 16px; }
+                    </style>
+                </head>
+                <body>
+                    <img src="${qrCodeDataUrl}">
+                    <p>${qrId}</p>
+                </body>
+            </html>
+        `);
+        printDocument.close();
+
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+
+        setTimeout(() => {
+            document.body.removeChild(iframe);
+        }, 1000);
     });
-    
+
     if (timerInterval) clearInterval(timerInterval);
     timerInterval = setInterval(updateAllTimers, 1000);
-    
+
     if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     openTab('Dashboard');
 }
