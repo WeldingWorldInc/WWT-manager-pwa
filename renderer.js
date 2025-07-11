@@ -2,8 +2,8 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {
-    initializeFirestore, memoryLocalCache, collection, doc, addDoc,
+import { 
+    initializeFirestore, memoryLocalCache, collection, doc, addDoc, 
     updateDoc, onSnapshot, query, Timestamp, orderBy, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -30,16 +30,18 @@ let unsubscribeFromLayout = null;
 let completedCurrentPage = 1;
 const TASKS_PER_PAGE = 12;
 let timerInterval = null;
+// NEW: Tracks tasks that have been auto-printed to prevent duplicates.
+let alreadyPrinted = new Set();
 
 // --- Firebase Configuration ---
 const firebaseConfig = {
-  apiKey: "AIzaSyAcCrY0xezlHpj2pMDbMnvwK_SPQWrXEas",
-  authDomain: "worker-manager-communication.firebaseapp.com",
-  projectId: "worker-manager-communication",
-  storageBucket: "worker-manager-communication.firebasestorage.app",
-  messagingSenderId: "817176426099",
-  appId: "1:817176426099:web:691126f186edf2a2459c06",
-  measurementId: "G-KZ1VPQ85BC"
+  apiKey: "AIzaSyAcCrY0xezlHpj2pMDbMnvwK_SPQWrXEas", 
+  authDomain: "worker-manager-communication.firebaseapp.com", 
+  projectId: "worker-manager-communication", 
+  storageBucket: "worker-manager-communication.firebasestorage.app", 
+  messagingSenderId: "817176426099", 
+  appId: "1:817176426099:web:691126f186edf2a2459c06", 
+  measurementId: "G-KZ1VPQ85BC" 
 };
 
 // --- FIREBASE INITIALIZATION ---
@@ -51,7 +53,7 @@ auth = getAuth(firebaseApp);
 
 function injectAppStyles() {
     const styleId = 'app-styles';
-    if (document.getElementById(styleId)) return;
+    if (document.getElementById(styleId)) return; 
 
     const css = `
         .stage-progression-section { display: flex; flex-direction: column; gap: 12px; margin: 15px 0; }
@@ -136,6 +138,11 @@ function injectAppStyles() {
             50% { opacity: 0.5; }
             100% { opacity: 1; }
         }
+
+        /* Category Colors */
+        .product-card.category-bracket { background-color: #E6E6FA; } /* Light Purple (Lavender) */
+        .product-card.category-leaning-post { background-color: #FFFACD; } /* Light Yellow (LemonChiffon) */
+        .product-card.category-tanks { background-color: #ADD8E6; } /* Light Blue */
     `;
     const styleElement = document.createElement('style');
     styleElement.id = styleId;
@@ -194,7 +201,7 @@ async function showConfirm(message, title = 'Confirm') {
     if (window.electronAPI && window.electronAPI.showConfirmDialog) {
         return await window.electronAPI.showConfirmDialog({ message, title });
     } else {
-        return confirm(message);
+        return confirm(message); 
     }
 }
 
@@ -210,7 +217,7 @@ onAuthStateChanged(auth, (user) => {
         if (authUserIdSpan) authUserIdSpan.textContent = "UserID: Not Signed In";
         if (unsubscribeFromProducts) unsubscribeFromProducts();
         if (unsubscribeFromLayout) unsubscribeFromLayout();
-        allProducts = [];
+        allProducts = []; 
         renderAll();
         signInAnonymously(auth).catch(error => console.error("Anonymous sign-in failed:", error));
     }
@@ -218,6 +225,7 @@ onAuthStateChanged(auth, (user) => {
 
 
 // --- Firestore Data Handling ---
+// MODIFIED: This function now detects new documents and triggers the auto-print.
 function loadDataFromFirestore() {
     if (!currentUserId) return;
     if (unsubscribeFromLayout) unsubscribeFromLayout();
@@ -235,13 +243,38 @@ function loadDataFromFirestore() {
     const productsCollectionRef = collection(db, TASK_COLLECTION);
     const q = query(productsCollectionRef);
 
-    unsubscribeFromProducts = onSnapshot(q, (querySnapshot) => {
-        const firestoreProducts = [];
-        querySnapshot.forEach((docSnapshot) => {
-            const productData = docSnapshot.data();
-            const processedHistory = (productData.history || []).map(hEntry => ({...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }));
-            firestoreProducts.push({ id: docSnapshot.id, ...productData, history: processedHistory });
+    unsubscribeFromProducts = onSnapshot(q, (snapshot) => {
+        let firestoreProducts = [];
+        // We use docChanges() to see exactly what is new
+        snapshot.docChanges().forEach((change) => {
+            const productData = change.doc.data();
+            const product = {
+                id: change.doc.id,
+                ...productData,
+                history: (productData.history || []).map(hEntry => ({ ...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }))
+            };
+
+            // --- NEW LOGIC FOR AUTO-PRINTING ---
+            // If a document was just added AND it's from our auto-workflow AND we haven't printed it yet...
+            if (change.type === 'added' && product.source === 'auto-shopify' && !alreadyPrinted.has(product.id)) {
+                console.log(`New auto-task detected: ${product.boatName}. Triggering silent print.`);
+                // Call the silent print function
+                silentlyPrintQrCode(product);
+                // Add the ID to our set to prevent re-printing
+                alreadyPrinted.add(product.id);
+            }
         });
+
+        // This part remains the same: get all products for display
+        snapshot.forEach((docSnapshot) => {
+            const productData = docSnapshot.data();
+            firestoreProducts.push({
+                id: docSnapshot.id,
+                ...productData,
+                history: (productData.history || []).map(hEntry => ({ ...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }))
+            });
+        });
+
         allProducts = firestoreProducts;
         renderAll();
     }, (error) => console.error("Error fetching products from Firestore: ", error));
@@ -320,16 +353,16 @@ function applyFilters() {
     const categoryFilterSelect = document.getElementById('categoryFilter');
     const searchTerm = searchInput ? searchInput.value.toLowerCase() : "";
     const categoryFilter = categoryFilterSelect ? categoryFilterSelect.value : "";
-
+    
     let filtered = allProducts.filter(p => p.systemStatus === 'active');
     if (categoryFilter) { filtered = filtered.filter(p => p.category === categoryFilter); }
     if (searchTerm) {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
-
+    
     const highPriorityTasks = filtered.filter(p => p.isHighPriority).sort((a, b) => (b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0));
     const normalPriorityTasks = filtered.filter(p => !p.isHighPriority);
-
+    
     const productMap = new Map(normalPriorityTasks.map(p => [p.id, p]));
     const customSortedNormalTasks = [];
     customTaskOrder.forEach(taskId => {
@@ -338,10 +371,10 @@ function applyFilters() {
             productMap.delete(taskId);
         }
     });
-
+    
     const remainingNormalTasks = [...productMap.values()].sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const finalProductList = [...highPriorityTasks, ...customSortedNormalTasks, ...remainingNormalTasks];
-
+    
     renderProductGrid(finalProductList, 'allProductsView');
 }
 
@@ -355,12 +388,12 @@ function applyCompletedFilters() {
     if (searchTerm) {
         filtered = filtered.filter(p => (p.boatName && p.boatName.toLowerCase().includes(searchTerm)) || (p.qrId && p.qrId.toLowerCase().includes(searchTerm)));
     }
-
+    
     filtered.sort((a, b) => ((b.lastUpdatedAt?.toMillis() || 0) - (a.lastUpdatedAt?.toMillis() || 0)));
     const totalPages = Math.ceil(filtered.length / TASKS_PER_PAGE);
     if (completedCurrentPage > totalPages && totalPages > 0) completedCurrentPage = totalPages;
     else if (completedCurrentPage < 1) completedCurrentPage = 1;
-
+    
     const startIndex = (completedCurrentPage - 1) * TASKS_PER_PAGE;
     const endIndex = startIndex + TASKS_PER_PAGE;
     const paginatedTasks = filtered.slice(startIndex, endIndex);
@@ -386,7 +419,7 @@ function renderProductGrid(productsToRender, gridId) {
     if (!gridElement) return;
 
     gridElement.innerHTML = productsToRender.length === 0 ? `<p style="text-align:center; color: var(--secondary-color);">No products to display.</p>` : productsToRender.map(p => createProductCard(p)).join('');
-
+    
     productsToRender.forEach(product => {
         const cardElement = document.getElementById(`product-${product.id}`);
         if (cardElement) attachEventListenersToCard(cardElement, product.id);
@@ -411,7 +444,18 @@ function renderProductGrid(productsToRender, gridId) {
 
 function createProductCard(product) {
     let cardClass = "product-card";
-    if (product.category === 'Tanks') cardClass += " category-tanks";
+    
+    const categoryLower = product.category ? product.category.toLowerCase() : '';
+    const nameLower = product.boatName ? product.boatName.toLowerCase() : '';
+
+    if (categoryLower === 'tanks' || nameLower.includes('tank')) {
+        cardClass += " category-tanks";
+    } else if (categoryLower === 'bracket' || nameLower.includes('bracket')) {
+        cardClass += " category-bracket";
+    } else if (categoryLower === 'leaning post' || nameLower.includes('leaning post')) {
+        cardClass += " category-leaning-post";
+    }
+
     if (product.isHighPriority && product.systemStatus === 'active') cardClass += " high-priority";
     if (product.systemStatus === 'archived') { cardClass += " product-archived"; } 
     
@@ -460,33 +504,23 @@ function createProductCard(product) {
         const processedHistory = product.history.map((entry, i, arr) => {
             let actionText = `${entry.action} <span class="worker-name-label">(by ${entry.worker || 'System'})</span>`;
 
-            // --- FIX STARTS HERE ---
-            // The logic to calculate stage duration is corrected.
             if (entry.action.toLowerCase().includes('completed by')) {
                 let stageBoundaryIndex = -1;
-                
-                // Find the event that marks the end of the *previous* stage or the task's creation.
-                // This correctly defines the start of the current stage's activities.
                 for (let j = i - 1; j >= 0; j--) {
                     const prevAction = arr[j].action.toLowerCase();
                     if (prevAction.includes('completed by') || prevAction.includes('task created by') || prevAction.includes('task reactivated by')) {
                         stageBoundaryIndex = j;
-                        break;
+                        break; 
                     }
                 }
-                
-                // The actual start of our stage is the event *after* the boundary.
+
                 const stageStartIndex = stageBoundaryIndex + 1;
-                
-                // Slice the history array to get *all* events for this stage.
+
                 const stageHistorySlice = arr.slice(stageStartIndex, i + 1);
-                
-                // The existing calculateElapsedTime function now receives the correct slice of history.
                 const stageDuration = calculateElapsedTime(stageHistorySlice, 'paused'); 
                 
                 actionText += ` (Duration: ${formatElapsedTime(stageDuration)})`;
             }
-            // --- FIX ENDS HERE ---
             
             return `<div class="history-entry"><span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span><span class="action">${actionText}</span></div>`;
         });
@@ -554,7 +588,7 @@ function attachEventListenersToCard(productCardElement, productId) {
             qr.make();
             const imgTag = qr.createImgTag(10, 10);
             container.innerHTML = imgTag;
-
+            
             const qrDataUrl = container.querySelector('img').src;
             downloadBtn.onclick = () => {
                 const a = document.createElement('a');
@@ -564,7 +598,7 @@ function attachEventListenersToCard(productCardElement, productId) {
                 a.click();
                 document.body.removeChild(a);
             };
-
+            
             modal.style.display = 'flex';
         }
     });
@@ -583,16 +617,52 @@ function injectQrModal() {
         </div>
     `;
     document.body.insertAdjacentHTML('beforeend', modalHtml);
-
+    
     const modal = document.getElementById('qrCodeModal');
     const closeBtn = modal.querySelector('.close-button');
-
+    
     closeBtn.onclick = () => modal.style.display = 'none';
     window.onclick = (event) => {
         if (event.target == modal) {
             modal.style.display = 'none';
         }
     };
+}
+
+// NEW: Function to handle silent printing for auto-generated tasks.
+function silentlyPrintQrCode(product) {
+    if (!product || !product.qrId) return;
+
+    // Generate the QR code image data
+    const qr = qrcode(4, 'L');
+    qr.addData(product.qrId);
+    qr.make();
+    const qrCodeDataUrl = qr.createDataURL(10, 10);
+
+    // Prepare the print options
+    const printOptions = {
+        silent: true, // This is the key for silent printing
+        deviceName: '' // Leave empty to use the default printer
+    };
+
+    // Create the HTML content to be printed
+    const printContent = `
+        <html>
+            <body style="text-align: center; margin-top: 20px; font-family: sans-serif;">
+                <img src="${qrCodeDataUrl}" style="width: 250px; height: 250px;">
+                <p style="font-size: 18px; font-weight: bold;">${product.qrId}</p>
+                <p style="font-size: 16px;">${product.boatName}</p>
+            </body>
+        </html>
+    `;
+
+    // Send the content to the main process for printing
+    // This requires a function in your Electron main.js and preload.js files.
+    if (window.electronAPI && window.electronAPI.printLabel) {
+        window.electronAPI.printLabel(printContent, printOptions);
+    } else {
+        console.error("Silent print function (window.electronAPI.printLabel) not found. Make sure it's set up in your Electron main process and preload script.");
+    }
 }
 
 function openTab(targetTabName) {
@@ -609,7 +679,7 @@ function openTab(targetTabName) {
 
 function setupApp() {
     injectAppStyles();
-    injectQrModal();
+    injectQrModal(); 
 
     document.getElementById('darkModeToggle').addEventListener('click', () => {
         const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -627,7 +697,7 @@ function setupApp() {
     document.getElementById('exportCsvButton').addEventListener('click', () => {
         showAlert("Export functionality not yet implemented.", "Info");
     });
-
+    
     document.getElementById('prevCompletedPage').addEventListener('click', () => {
         if (completedCurrentPage > 1) {
             completedCurrentPage--;
@@ -638,7 +708,7 @@ function setupApp() {
         completedCurrentPage++;
         applyCompletedFilters();
     });
-
+    
     const modal = document.getElementById("taskModal");
     const createTaskBtn = document.getElementById("createNewTaskBtn");
     const closeBtn = modal.querySelector(".modal-content .close-button");
@@ -659,26 +729,27 @@ function setupApp() {
     window.onclick = function(event) { if (event.target == modal) { modal.style.display = "none"; } };
 
     taskForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
+        event.preventDefault(); 
         const boatName = event.target.boatName.value;
         const category = event.target.category.value;
         const notes = event.target.notes.value;
         const qrId = `WWT-${Date.now()}`;
-
-        const newTask = {
-            boatName,
-            category,
-            notes,
-            qrId,
-            systemStatus: "active",
-            isHighPriority: false,
-            lastUpdatedAt: serverTimestamp(),
+        
+        const newTask = { 
+            boatName, 
+            category, 
+            notes, 
+            qrId, 
+            systemStatus: "active", 
+            isHighPriority: false, 
+            lastUpdatedAt: serverTimestamp(), 
             history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }],
             stages: productionStages,
             currentStageIndex: 0,
             isTaskFinished: false,
             taskStatus: 'pending',
             currentWorker: 'None'
+            // NOTE: We do NOT add the 'source' field for manually created tasks.
         };
 
         const newDocRef = await createNewTaskInFirestore(newTask);
@@ -687,7 +758,7 @@ function setupApp() {
             await updateTaskOrderInFirestore(newOrder);
 
             document.getElementById("modalTitle").textContent = "Task Created Successfully!";
-            taskForm.style.display = "none";
+            taskForm.style.display = "none"; 
             qrPreview.style.display = "block";
             qrCodeContainer.innerHTML = "";
             const qr = qrcode(4, 'L');
@@ -697,7 +768,7 @@ function setupApp() {
             qrIdText.textContent = qrId;
         }
     });
-
+    
     printQrBtn.addEventListener('click', () => {
         const qrCodeImage = qrCodeContainer.querySelector('img');
         const qrId = qrIdText.textContent;
@@ -743,10 +814,10 @@ function setupApp() {
             document.body.removeChild(iframe);
         }, 1000);
     });
-
+    
     if (timerInterval) clearInterval(timerInterval);
     timerInterval = setInterval(updateAllTimers, 1000);
-
+    
     if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     openTab('Dashboard');
 }
