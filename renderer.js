@@ -30,7 +30,6 @@ let unsubscribeFromLayout = null;
 let completedCurrentPage = 1;
 const TASKS_PER_PAGE = 12;
 let timerInterval = null;
-// NEW: Tracks tasks that have been auto-printed to prevent duplicates.
 let alreadyPrinted = new Set();
 
 // --- Firebase Configuration ---
@@ -56,6 +55,10 @@ function injectAppStyles() {
     if (document.getElementById(styleId)) return; 
 
     const css = `
+        .product-card {
+            position: relative;
+            overflow: hidden;
+        }
         .stage-progression-section { display: flex; flex-direction: column; gap: 12px; margin: 15px 0; }
         .progress-stepper { display: flex; width: 100%; height: 40px; background-color: var(--secondary-bg-color, #e0e0e0); border-radius: 8px; border: 1px solid var(--border-color, #ccc); overflow: hidden; }
         .progress-stepper .step { flex: 1; display: flex; justify-content: center; align-items: center; color: var(--primary-text-color, #333); font-size: 0.75rem; font-weight: 600; border-right: 1px solid var(--border-color, #ccc); transition: background-color 0.4s ease; }
@@ -143,6 +146,29 @@ function injectAppStyles() {
         .product-card.category-bracket { background-color: #E6E6FA; } /* Light Purple (Lavender) */
         .product-card.category-leaning-post { background-color: #FFFACD; } /* Light Yellow (LemonChiffon) */
         .product-card.category-tanks { background-color: #ADD8E6; } /* Light Blue */
+
+        /* --- Styles for Completed Tasks --- */
+        .product-card.task-completed {
+            border: 6px solid #16a34a;
+        }
+
+        .product-card.task-completed::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(34, 197, 94, 0.25);
+            border-radius: 4px;
+            pointer-events: none;
+        }
+
+        /* --- NEW: Style for the Fire Icon --- */
+        .priority-icon {
+            margin-right: 8px;
+            font-size: 1.2em; /* Make icon slightly larger */
+        }
     `;
     const styleElement = document.createElement('style');
     styleElement.id = styleId;
@@ -225,7 +251,6 @@ onAuthStateChanged(auth, (user) => {
 
 
 // --- Firestore Data Handling ---
-// MODIFIED: This function now detects new documents and triggers the auto-print.
 function loadDataFromFirestore() {
     if (!currentUserId) return;
     if (unsubscribeFromLayout) unsubscribeFromLayout();
@@ -245,7 +270,6 @@ function loadDataFromFirestore() {
 
     unsubscribeFromProducts = onSnapshot(q, (snapshot) => {
         let firestoreProducts = [];
-        // We use docChanges() to see exactly what is new
         snapshot.docChanges().forEach((change) => {
             const productData = change.doc.data();
             const product = {
@@ -254,18 +278,13 @@ function loadDataFromFirestore() {
                 history: (productData.history || []).map(hEntry => ({ ...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }))
             };
 
-            // --- NEW LOGIC FOR AUTO-PRINTING ---
-            // If a document was just added AND it's from our auto-workflow AND we haven't printed it yet...
             if (change.type === 'added' && product.source === 'auto-shopify' && !alreadyPrinted.has(product.id)) {
                 console.log(`New auto-task detected: ${product.boatName}. Triggering silent print.`);
-                // Call the silent print function
                 silentlyPrintQrCode(product);
-                // Add the ID to our set to prevent re-printing
                 alreadyPrinted.add(product.id);
             }
         });
 
-        // This part remains the same: get all products for display
         snapshot.forEach((docSnapshot) => {
             const productData = docSnapshot.data();
             firestoreProducts.push({
@@ -456,11 +475,21 @@ function createProductCard(product) {
         cardClass += " category-leaning-post";
     }
 
-    if (product.isHighPriority && product.systemStatus === 'active') cardClass += " high-priority";
-    if (product.systemStatus === 'archived') { cardClass += " product-archived"; } 
+    if (product.isTaskFinished) {
+        cardClass += " task-completed";
+    }
+    
+    if (product.systemStatus === 'archived') { 
+        cardClass += " product-archived";
+    } 
     
     const lastUpdateTime = product.lastUpdatedAt?.toDate ? product.lastUpdatedAt.toDate().toLocaleString() : "N/A";
     
+    // --- NEW: Conditionally create the priority icon HTML ---
+    const priorityIconHtml = (product.isHighPriority && product.systemStatus === 'active')
+        ? '<span class="priority-icon">🔥</span>'
+        : '';
+
     let stageProgressionHtml = '';
     if (product.stages && Array.isArray(product.stages)) {
         const stages = product.stages;
@@ -535,7 +564,7 @@ function createProductCard(product) {
 
     return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}">
                 <div class="product-header">
-                    <h3>${product.boatName || 'Unknown Product'}</h3>
+                    <h3>${priorityIconHtml} ${product.boatName || 'Unknown Product'}</h3>
                     <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
                 </div>
                 <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
@@ -561,7 +590,11 @@ function attachEventListenersToCard(productCardElement, productId) {
         const confirmed = await showConfirm(`Are you sure you want to archive "${product.boatName || product.id}"?`);
         if (confirmed) {
             const newHistoryEntry = { timestamp: Timestamp.now(), action: `Task has been marked as Completed by Manager`, worker: "Manager" };
-            await updateProductInFirestore(productId, { systemStatus: 'archived', history: [...(product.history || []), newHistoryEntry] });
+            await updateProductInFirestore(productId, { 
+                systemStatus: 'archived', 
+                isTaskFinished: true, 
+                history: [...(product.history || []), newHistoryEntry] 
+            });
         }
     });
     productCardElement.querySelector('.reactivate-product-btn')?.addEventListener('click', async () => {
@@ -629,23 +662,18 @@ function injectQrModal() {
     };
 }
 
-// NEW: Function to handle silent printing for auto-generated tasks.
 function silentlyPrintQrCode(product) {
     if (!product || !product.qrId) return;
 
-    // Generate the QR code image data
     const qr = qrcode(4, 'L');
     qr.addData(product.qrId);
     qr.make();
     const qrCodeDataUrl = qr.createDataURL(10, 10);
 
-    // Prepare the print options
     const printOptions = {
-        silent: true, // This is the key for silent printing
-        deviceName: '' // Leave empty to use the default printer
+        silent: true 
     };
 
-    // Create the HTML content to be printed
     const printContent = `
         <html>
             <body style="text-align: center; margin-top: 20px; font-family: sans-serif;">
@@ -656,8 +684,6 @@ function silentlyPrintQrCode(product) {
         </html>
     `;
 
-    // Send the content to the main process for printing
-    // This requires a function in your Electron main.js and preload.js files.
     if (window.electronAPI && window.electronAPI.printLabel) {
         window.electronAPI.printLabel(printContent, printOptions);
     } else {
@@ -749,7 +775,6 @@ function setupApp() {
             isTaskFinished: false,
             taskStatus: 'pending',
             currentWorker: 'None'
-            // NOTE: We do NOT add the 'source' field for manually created tasks.
         };
 
         const newDocRef = await createNewTaskInFirestore(newTask);

@@ -49,13 +49,35 @@ ipcMain.handle('get-style-css', async () => {
     return fs.readFileSync(filePath, 'utf-8');
 });
 
-// This handler receives the print command from the renderer
-ipcMain.handle('print-label', async (event, options) => {
-    // You can customize print options here if needed
-    mainWindow.webContents.print(options, (success, errorType) => {
-        if (!success) console.log(`Printing failed: ${errorType}`);
+// --- THIS IS THE FIX ---
+// This handler now correctly implements silent printing by using a hidden window.
+ipcMain.handle('print-label', async (event, content, options) => {
+    // 1. Create a new, hidden browser window.
+    const printWindow = new BrowserWindow({ show: false });
+
+    // 2. Load the HTML content (the QR code label) into the hidden window.
+    // Using data URI to load HTML content directly.
+    await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURI(content)}`);
+
+    // 3. Wait for the content to fully load before printing.
+    return new Promise((resolve, reject) => {
+        printWindow.webContents.on('did-finish-load', () => {
+            // 4. Execute the print command with the specified options.
+            printWindow.webContents.print(options, (success, errorType) => {
+                if (!success) {
+                    const errorMsg = `Printing failed: ${errorType}`;
+                    console.error(errorMsg);
+                    reject(errorMsg);
+                } else {
+                    resolve('Printing process started successfully.');
+                }
+                // 5. Close the hidden window after the print job is done.
+                printWindow.close();
+            });
+        });
     });
 });
+
 
 // Existing IPC handlers for dialogs
 ipcMain.handle('show-confirm-dialog', async (event, options) => {

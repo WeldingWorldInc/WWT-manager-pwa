@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Expose a function to get the CSS content from the main process
     getStyleCss: () => ipcRenderer.invoke('get-style-css'),
-    // Expose a function to trigger the print dialog in the main process
-    printLabel: (options) => ipcRenderer.invoke('print-label', options)
+    
+    // --- THIS IS THE FIX ---
+    // This now correctly passes both the HTML content and the print options
+    // from the renderer process to the main process.
+    printLabel: (content, options) => ipcRenderer.invoke('print-label', content, options)
 });
