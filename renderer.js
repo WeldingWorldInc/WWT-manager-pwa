@@ -184,6 +184,7 @@ function getLastWorkerName(product) {
 }
 
 function formatElapsedTime(milliseconds) {
+    if (milliseconds < 0) milliseconds = 0;
     const totalSeconds = Math.floor(milliseconds / 1000);
     const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
     const minutes = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, '0');
@@ -485,7 +486,7 @@ function createProductCard(product) {
     
     const lastUpdateTime = product.lastUpdatedAt?.toDate ? product.lastUpdatedAt.toDate().toLocaleString() : "N/A";
     
-    // --- NEW: Conditionally create the priority icon HTML ---
+    // --- FINAL FIX: Conditionally create the priority icon HTML ---
     const priorityIconHtml = (product.isHighPriority && product.systemStatus === 'active')
         ? '<span class="priority-icon">🔥</span>'
         : '';
@@ -564,7 +565,7 @@ function createProductCard(product) {
 
     return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}">
                 <div class="product-header">
-                    <h3>${priorityIconHtml} ${product.boatName || 'Unknown Product'}</h3>
+                    <h3>${priorityIconHtml}${product.boatName || 'Unknown Product'}</h3>
                     <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
                 </div>
                 <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
@@ -703,6 +704,68 @@ function openTab(targetTabName) {
     else if (targetTabName === 'Completed') applyCompletedFilters();
 }
 
+function exportToCsv() {
+    const headers = [
+        "Product ID (QR ID)",
+        "Product Name",
+        "Product Category",
+        "Product Registration Date",
+        "Date Completed",
+        "System Status",
+        "Priority Status",
+        "Total Lifespan (Days)",
+        "Total Active Work Time (HH:MM:SS)",
+        "Total Idle Time (HH:MM:SS)",
+        "Manager Notes"
+    ];
+
+    const rows = allProducts.map(product => {
+        const creationDate = product.history.length > 0 ? product.history[0].timestamp : null;
+        const completionEvent = product.history.find(h => h.action.includes("Task has been marked as Completed"));
+        const completionDate = completionEvent ? completionEvent.timestamp : null;
+
+        let lifespanDays = 'N/A';
+        let totalIdleTimeMs = 0;
+        if (creationDate && completionDate) {
+            const lifespanMs = completionDate.getTime() - creationDate.getTime();
+            lifespanDays = (lifespanMs / (1000 * 60 * 60 * 24)).toFixed(2);
+            const activeTimeMs = calculateElapsedTime(product.history, 'archived');
+            totalIdleTimeMs = lifespanMs - activeTimeMs;
+        }
+        
+        const activeTimeStr = formatElapsedTime(calculateElapsedTime(product.history, product.systemStatus));
+        const idleTimeStr = formatElapsedTime(totalIdleTimeMs);
+
+        const notes = `"${(product.notes || '').replace(/"/g, '""')}"`;
+
+        return [
+            product.qrId || 'N/A',
+            product.boatName || 'N/A',
+            product.category || 'N/A',
+            creationDate ? creationDate.toLocaleString() : 'N/A',
+            completionDate ? completionDate.toLocaleString() : 'N/A',
+            product.systemStatus || 'N/A',
+            product.isHighPriority ? 'High' : 'Normal',
+            lifespanDays,
+            activeTimeStr,
+            idleTimeStr,
+            notes
+        ].join(',');
+    });
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "task_export.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+
 function setupApp() {
     injectAppStyles();
     injectQrModal(); 
@@ -720,9 +783,8 @@ function setupApp() {
     document.getElementById('applyCompletedFiltersButton').addEventListener('click', applyCompletedFilters);
     document.getElementById('completedSearchInput').addEventListener('input', applyCompletedFilters);
     document.getElementById('completedCategoryFilter').addEventListener('change', applyCompletedFilters);
-    document.getElementById('exportCsvButton').addEventListener('click', () => {
-        showAlert("Export functionality not yet implemented.", "Info");
-    });
+    
+    document.getElementById('exportCsvButton').addEventListener('click', exportToCsv);
     
     document.getElementById('prevCompletedPage').addEventListener('click', () => {
         if (completedCurrentPage > 1) {
