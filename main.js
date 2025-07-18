@@ -1,7 +1,15 @@
 // main.js
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const fs = require('fs'); // Import the Node.js file system module
+const fs = require('fs');
+// --- NEW: Add require statements for auto-updater ---
+const { autoUpdater } = require('electron-updater');
+const log = require('electron-log');
+
+// --- NEW: Configure logging for the auto-updater ---
+autoUpdater.logger = log;
+autoUpdater.logger.transports.file.level = 'info';
+log.info('App starting...');
 
 // Keep a global reference of the window object.
 let mainWindow;
@@ -23,6 +31,11 @@ function createWindow() {
 
     // Open the DevTools for debugging
     mainWindow.webContents.openDevTools();
+
+    // --- NEW: Check for updates once the window is ready ---
+    mainWindow.once('ready-to-show', () => {
+        autoUpdater.checkForUpdatesAndNotify();
+    });
 
     mainWindow.on('closed', function () {
         mainWindow = null;
@@ -49,20 +62,12 @@ ipcMain.handle('get-style-css', async () => {
     return fs.readFileSync(filePath, 'utf-8');
 });
 
-// --- THIS IS THE FIX ---
-// This handler now correctly implements silent printing by using a hidden window.
+// This handler correctly implements silent printing by using a hidden window.
 ipcMain.handle('print-label', async (event, content, options) => {
-    // 1. Create a new, hidden browser window.
     const printWindow = new BrowserWindow({ show: false });
-
-    // 2. Load the HTML content (the QR code label) into the hidden window.
-    // Using data URI to load HTML content directly.
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURI(content)}`);
-
-    // 3. Wait for the content to fully load before printing.
     return new Promise((resolve, reject) => {
         printWindow.webContents.on('did-finish-load', () => {
-            // 4. Execute the print command with the specified options.
             printWindow.webContents.print(options, (success, errorType) => {
                 if (!success) {
                     const errorMsg = `Printing failed: ${errorType}`;
@@ -71,13 +76,11 @@ ipcMain.handle('print-label', async (event, content, options) => {
                 } else {
                     resolve('Printing process started successfully.');
                 }
-                // 5. Close the hidden window after the print job is done.
                 printWindow.close();
             });
         });
     });
 });
-
 
 // Existing IPC handlers for dialogs
 ipcMain.handle('show-confirm-dialog', async (event, options) => {
@@ -97,4 +100,33 @@ ipcMain.handle('show-alert-dialog', async (event, options) => {
         title: options.title || 'Alert',
         message: options.message,
     });
+});
+
+// --- NEW: Event handlers for the auto-update process ---
+autoUpdater.on('update-available', () => {
+    log.info('update_available');
+    dialog.showMessageBox({
+        type: 'info',
+        title: 'Update Available',
+        message: 'A new version is available. Do you want to download and install it now?',
+        buttons: ['Yes', 'No']
+    }).then(result => {
+        if (result.response === 0) {
+            autoUpdater.downloadUpdate();
+        }
+    });
+});
+
+autoUpdater.on('update-downloaded', () => {
+    log.info('update_downloaded');
+    dialog.showMessageBox({
+        title: 'Install Updates',
+        message: 'Updates downloaded. The application will now quit to install the new version.'
+    }).then(() => {
+        setImmediate(() => autoUpdater.quitAndInstall());
+    });
+});
+
+autoUpdater.on('error', (err) => {
+    log.error('Error in auto-updater. ' + err);
 });

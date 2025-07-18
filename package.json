@@ -1,11 +1,10 @@
 {
-  "name": "manufacturing-tracker-manager",
+  "name": "wwt-manager-app",
   "version": "1.0.0",
-  "description": "Manager application for tracking manufacturing task statuses.",
+  "description": "WWT Manufacturing Task Manager",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
   "keywords": [
@@ -20,29 +19,35 @@
     "electron-builder": "^24.9.1"
   },
   "dependencies": {
+    "electron-log": "^5.1.5",
+    "electron-updater": "^6.2.1",
     "firebase": "^10.12.2"
   },
   "build": {
-    "appId": "com.example.manufacturingtrackermanager",
-    "productName": "ManufacturingTrackerManager",
-    "directories": {
-      "output": "dist"
-    },
+    "appId": "com.wwt.managerapp",
+    "productName": "WWT Manager",
     "files": [
       "**/*",
-      "!*.ts",
-      "!*.map",
-      "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
-      "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",
-      "!**/node_modules/*.d.ts",
-      "!**/node_modules/.bin",
-      "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}",
-      "!.editorconfig",
-      "!**/._*",
-      "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}",
-      "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}",
-      "!**/{appveyor.yml,.travis.yml,circle.yml}",
-      "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}"
-    ]
+      "!functions/",
+      "!*.{md,log,map}"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerSidebar": "assets/installerSidebar.bmp"
+    },
+    "mac": {
+      "icon": "assets/icon.png",
+      "target": "dmg"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "WeldingWorldInc",
+      "repo": "manager-app"
+    }
   }
 }
