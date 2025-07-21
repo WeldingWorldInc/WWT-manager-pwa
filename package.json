@@ -47,7 +47,7 @@
     "publish": {
       "provider": "github",
       "owner": "WeldingWorldInc",
-      "repo": "manager-app"
+      "repo": "manager-view-progress"
     }
   }
 }
