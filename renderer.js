@@ -55,10 +55,10 @@ function injectAppStyles() {
     if (document.getElementById(styleId)) return; 
 
     const css = `
-        .product-card {
-            position: relative;
-            overflow: hidden;
+        .product-title-container {
+            flex-grow: 1;
         }
+        
         .stage-progression-section { display: flex; flex-direction: column; gap: 12px; margin: 15px 0; }
         .progress-stepper { display: flex; width: 100%; height: 40px; background-color: var(--secondary-bg-color, #e0e0e0); border-radius: 8px; border: 1px solid var(--border-color, #ccc); overflow: hidden; }
         .progress-stepper .step { flex: 1; display: flex; justify-content: center; align-items: center; color: var(--primary-text-color, #333); font-size: 0.75rem; font-weight: 600; border-right: 1px solid var(--border-color, #ccc); transition: background-color 0.4s ease; }
@@ -123,17 +123,17 @@ function injectAppStyles() {
              width: 256px !important;
              height: 256px !important;
         }
-        #downloadQrBtn {
+        #downloadQrBtn, #printQrModalBtn {
             background-color: #3b82f6;
             color: white;
             padding: 10px 15px;
             border: none;
             border-radius: 4px;
             cursor: pointer;
-            margin-top: 15px;
+            margin: 5px;
             font-size: 14px;
         }
-        #downloadQrBtn:hover {
+        #downloadQrBtn:hover, #printQrModalBtn:hover {
             background-color: #2563eb;
         }
         @keyframes pulse-red {
@@ -142,12 +142,10 @@ function injectAppStyles() {
             100% { opacity: 1; }
         }
 
-        /* Category Colors */
-        .product-card.category-bracket { background-color: #E6E6FA; } /* Light Purple (Lavender) */
-        .product-card.category-leaning-post { background-color: #FFFACD; } /* Light Yellow (LemonChiffon) */
-        .product-card.category-tanks { background-color: #ADD8E6; } /* Light Blue */
+        .product-card.category-bracket { background-color: #E6E6FA; }
+        .product-card.category-leaning-post { background-color: #FFFACD; }
+        .product-card.category-tanks { background-color: #ADD8E6; }
 
-        /* --- Styles for Completed Tasks --- */
         .product-card.task-completed {
             border: 6px solid #16a34a;
         }
@@ -164,10 +162,46 @@ function injectAppStyles() {
             pointer-events: none;
         }
 
-        /* --- NEW: Style for the Fire Icon --- */
         .priority-icon {
             margin-right: 8px;
-            font-size: 1.2em; /* Make icon slightly larger */
+            font-size: 1.2em;
+        }
+        
+        .editable-title, .editable-qr-id {
+            font-family: inherit;
+            font-size: 1em; /* Adjusted for QR ID */
+            font-weight: normal; /* Adjusted for QR ID */
+            color: var(--primary-text-color, #333);
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            padding: 4px 6px;
+            width: 100%;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+            resize: none;
+            overflow: hidden;
+            line-height: 1.3;
+        }
+
+        .editable-title {
+             font-size: 1.25em;
+             font-weight: bold;
+        }
+        
+        .editable-title:focus, .editable-qr-id:focus {
+            outline: none;
+            border: 1px solid var(--primary-color, #3b82f6);
+            background-color: var(--main-bg-color, #fff);
+        }
+
+        .qr-id-container {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .qr-id-container strong {
+            white-space: nowrap;
         }
     `;
     const styleElement = document.createElement('style');
@@ -216,7 +250,6 @@ function calculateElapsedTime(history, status) {
     return totalMilliseconds;
 }
 
-
 function showAlert(message, title = 'Alert', type = 'info') {
     if (window.electronAPI && window.electronAPI.showAlert) {
         window.electronAPI.showAlert({ message, title, type });
@@ -224,6 +257,7 @@ function showAlert(message, title = 'Alert', type = 'info') {
         alert(`[${title}]: ${message}`);
     }
 }
+
 async function showConfirm(message, title = 'Confirm') {
     if (window.electronAPI && window.electronAPI.showConfirmDialog) {
         return await window.electronAPI.showConfirmDialog({ message, title });
@@ -250,7 +284,6 @@ onAuthStateChanged(auth, (user) => {
     }
 });
 
-
 // --- Firestore Data Handling ---
 function loadDataFromFirestore() {
     if (!currentUserId) return;
@@ -270,7 +303,6 @@ function loadDataFromFirestore() {
     const q = query(productsCollectionRef);
 
     unsubscribeFromProducts = onSnapshot(q, (snapshot) => {
-        let firestoreProducts = [];
         snapshot.docChanges().forEach((change) => {
             const productData = change.doc.data();
             const product = {
@@ -286,15 +318,15 @@ function loadDataFromFirestore() {
             }
         });
 
-        snapshot.forEach((docSnapshot) => {
+        const firestoreProducts = snapshot.docs.map(docSnapshot => {
             const productData = docSnapshot.data();
-            firestoreProducts.push({
+            return {
                 id: docSnapshot.id,
                 ...productData,
                 history: (productData.history || []).map(hEntry => ({ ...hEntry, timestamp: hEntry.timestamp?.toDate ? hEntry.timestamp.toDate() : null }))
-            });
+            };
         });
-
+        
         allProducts = firestoreProducts;
         renderAll();
     }, (error) => console.error("Error fetching products from Firestore: ", error));
@@ -336,7 +368,6 @@ function updateAllTimers() {
         const product = allProducts.find(p => p.id === productId);
         if (product) {
             const timeElement = timerEl.querySelector('.time');
-
             timerEl.classList.remove('timer-active', 'timer-paused');
 
             if (product.taskStatus === 'started') {
@@ -346,7 +377,9 @@ function updateAllTimers() {
             }
 
             const elapsedTime = calculateElapsedTime(product.history, product.taskStatus);
-            timeElement.textContent = formatElapsedTime(elapsedTime);
+            if (timeElement) {
+                timeElement.textContent = formatElapsedTime(elapsedTime);
+            }
         }
     });
 }
@@ -424,13 +457,15 @@ function applyCompletedFilters() {
     const nextBtn = document.getElementById('nextCompletedPage');
     const paginationControls = document.getElementById('completedPagination');
 
-    if (totalPages > 1) {
-        paginationControls.style.display = 'flex';
-        pageInfo.textContent = `Page ${completedCurrentPage} of ${totalPages}`;
-        prevBtn.disabled = completedCurrentPage === 1;
-        nextBtn.disabled = completedCurrentPage >= totalPages;
-    } else {
-        paginationControls.style.display = 'none';
+    if (pageInfo && prevBtn && nextBtn && paginationControls) {
+        if (totalPages > 1) {
+            paginationControls.style.display = 'flex';
+            pageInfo.textContent = `Page ${completedCurrentPage} of ${totalPages}`;
+            prevBtn.disabled = completedCurrentPage === 1;
+            nextBtn.disabled = completedCurrentPage >= totalPages;
+        } else {
+            paginationControls.style.display = 'none';
+        }
     }
 }
 
@@ -462,6 +497,9 @@ function renderProductGrid(productsToRender, gridId) {
     }
 }
 
+// =================================================================
+// THIS IS THE MAIN FUNCTION TO MODIFY FOR THE LAYOUT FIX
+// =================================================================
 function createProductCard(product) {
     let cardClass = "product-card";
     
@@ -484,12 +522,38 @@ function createProductCard(product) {
         cardClass += " product-archived";
     } 
     
+    if (product.isHighPriority && product.systemStatus === 'active') {
+        cardClass += " high-priority";
+    }
+    
     const lastUpdateTime = product.lastUpdatedAt?.toDate ? product.lastUpdatedAt.toDate().toLocaleString() : "N/A";
     
-    // --- FINAL FIX: Conditionally create the priority icon HTML ---
     const priorityIconHtml = (product.isHighPriority && product.systemStatus === 'active')
         ? '<span class="priority-icon">🔥</span>'
         : '';
+
+    const titleHtml = `
+        <div class="product-title-container">
+            ${priorityIconHtml}
+            <textarea 
+                class="editable-title" 
+                rows="1"
+                data-product-id="${product.id}"
+            >${product.boatName || 'Unknown Product'}</textarea>
+        </div>
+    `;
+    
+    // --- NEW: Editable QR ID HTML ---
+    const qrIdHtml = `
+        <div class="qr-id-container">
+            <strong>QR ID:</strong>
+            <textarea
+                class="editable-qr-id"
+                rows="1"
+                data-product-id="${product.id}"
+            >${product.qrId || ''}</textarea>
+        </div>
+    `;
 
     let stageProgressionHtml = '';
     if (product.stages && Array.isArray(product.stages)) {
@@ -533,7 +597,6 @@ function createProductCard(product) {
     if (product.history && product.history.length > 0) {
         const processedHistory = product.history.map((entry, i, arr) => {
             let actionText = `${entry.action} <span class="worker-name-label">(by ${entry.worker || 'System'})</span>`;
-
             if (entry.action.toLowerCase().includes('completed by')) {
                 let stageBoundaryIndex = -1;
                 for (let j = i - 1; j >= 0; j--) {
@@ -543,32 +606,31 @@ function createProductCard(product) {
                         break; 
                     }
                 }
-
                 const stageStartIndex = stageBoundaryIndex + 1;
-
                 const stageHistorySlice = arr.slice(stageStartIndex, i + 1);
                 const stageDuration = calculateElapsedTime(stageHistorySlice, 'paused'); 
-                
                 actionText += ` (Duration: ${formatElapsedTime(stageDuration)})`;
             }
-            
             return `<div class="history-entry"><span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span><span class="action">${actionText}</span></div>`;
         });
-        
         historyLogHtml = `<div class="product-history-log"><h5>History Log</h5><div class="history-log-container">${processedHistory.reverse().join('')}</div></div>`;
     }
 
-    const archiveButtonHtml = product.systemStatus === 'active' ? `<button class="archive-product-btn">Mark as Completed</button>` : `<button class="reactivate-product-btn">Reactivate Task</button>`;
-    const priorityButtonHtml = product.systemStatus === 'active' ? `<button class="toggle-priority-btn">${product.isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}</button>` : '';
+    const isHighPriority = product.isHighPriority || false;
+    const priorityButtonHtml = product.systemStatus === 'active' 
+        ? `<button class="icon-button toggle-priority-btn" title="${isHighPriority ? 'Set Normal Priority' : 'Set High Priority'}"><i class="fas fa-fire"></i></button>` 
+        : '';
+    
+    const archiveButtonHtml = product.systemStatus === 'active' 
+        ? `<button class="icon-button archive-product-btn" title="Mark as Completed"><i class="fas fa-check"></i></button>`
+        : `<button class="icon-button reactivate-product-btn" title="Reactivate Task"><i class="fas fa-undo"></i></button>`;
         
     const workerDisplayHtml = `<p><strong>Current Worker:</strong> ${product.currentWorker || 'N/A'}</p>`;
 
     return `<div class="${cardClass}" id="product-${product.id}" data-id="${product.id}">
-                <div class="product-header">
-                    <h3>${priorityIconHtml}${product.boatName || 'Unknown Product'}</h3>
-                    <div>${priorityButtonHtml} ${archiveButtonHtml}</div>
-                </div>
-                <p><strong>QR ID:</strong> ${product.qrId || 'Not set'}</p>
+                <div class="card-actions">${priorityButtonHtml} ${archiveButtonHtml}</div>
+                <div class="product-header">${titleHtml}</div>
+                ${qrIdHtml}
                 ${workerDisplayHtml} 
                 <p><small>Last Updated: ${lastUpdateTime}</small></p>
                 ${stageProgressionHtml}
@@ -581,12 +643,118 @@ function createProductCard(product) {
 function attachEventListenersToCard(productCardElement, productId) {
     const product = allProducts.find(p => p.id === productId);
     if (!product) return;
+
+    // --- Editable Title Handler ---
+    const titleTextarea = productCardElement.querySelector('.editable-title');
+    if (titleTextarea) {
+        const originalName = product.boatName;
+        const autoResize = () => {
+            titleTextarea.style.height = 'auto';
+            titleTextarea.style.height = titleTextarea.scrollHeight + 'px';
+        };
+        autoResize();
+        titleTextarea.addEventListener('input', autoResize);
+        
+        const saveTitleChange = async () => {
+            const newName = titleTextarea.value.trim();
+            if (newName && newName !== originalName) {
+                try {
+                    const newHistoryEntry = { timestamp: Timestamp.now(), action: `Name changed from "${originalName}" to "${newName}".`, worker: "Manager" };
+                    await updateProductInFirestore(productId, { 
+                        boatName: newName,
+                        history: [...(product.history || []), newHistoryEntry]
+                    });
+                    titleTextarea.style.borderColor = '#4CAF50';
+                } catch (error) {
+                    console.error("Error updating title:", error);
+                    titleTextarea.value = originalName;
+                    titleTextarea.style.borderColor = '#F44336';
+                    autoResize();
+                }
+                setTimeout(() => { titleTextarea.style.borderColor = '' }, 2000);
+            } else {
+                titleTextarea.value = originalName;
+                autoResize();
+            }
+        };
+        
+        titleTextarea.addEventListener('blur', saveTitleChange);
+        titleTextarea.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                titleTextarea.value = originalName;
+                autoResize();
+                titleTextarea.blur();
+            }
+        });
+    }
+
+    // --- NEW: Editable QR ID Handler ---
+    const qrIdTextarea = productCardElement.querySelector('.editable-qr-id');
+    if (qrIdTextarea) {
+        const originalQrId = product.qrId;
+        const autoResize = () => {
+            qrIdTextarea.style.height = 'auto';
+            qrIdTextarea.style.height = qrIdTextarea.scrollHeight + 'px';
+        };
+        autoResize();
+        qrIdTextarea.addEventListener('input', autoResize);
+
+        const saveQrIdChange = async () => {
+            const newQrId = qrIdTextarea.value.trim();
+
+            if (!newQrId || newQrId === originalQrId) {
+                qrIdTextarea.value = originalQrId;
+                autoResize();
+                return;
+            }
+
+            const isDuplicate = allProducts.some(p => p.qrId === newQrId && p.id !== productId);
+            if (isDuplicate) {
+                showAlert(`QR ID "${newQrId}" is already in use. Please choose a unique ID.`, "Duplicate QR ID", "error");
+                qrIdTextarea.value = originalQrId;
+                autoResize();
+                return;
+            }
+
+            try {
+                const newHistoryEntry = { timestamp: Timestamp.now(), action: `QR ID changed from "${originalQrId}" to "${newQrId}".`, worker: "Manager" };
+                await updateProductInFirestore(productId, {
+                    qrId: newQrId,
+                    history: [...(product.history || []), newHistoryEntry]
+                });
+                qrIdTextarea.style.borderColor = '#4CAF50'; // Green for success
+            } catch (error) {
+                console.error("Error updating QR ID:", error);
+                showAlert("Failed to update QR ID.", "Error", "error");
+                qrIdTextarea.value = originalQrId;
+                qrIdTextarea.style.borderColor = '#F44336'; // Red for error
+                autoResize();
+            }
+            setTimeout(() => { qrIdTextarea.style.borderColor = '' }, 2000);
+        };
+
+        qrIdTextarea.addEventListener('blur', saveQrIdChange);
+        qrIdTextarea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                qrIdTextarea.blur();
+            }
+            if (e.key === 'Escape') {
+                qrIdTextarea.value = originalQrId;
+                autoResize();
+                qrIdTextarea.blur();
+            }
+        });
+    }
+
+
     productCardElement.querySelector('.save-notes-btn')?.addEventListener('click', async () => {
         const newNotes = productCardElement.querySelector(`#notes-input-${productId}`).value;
         const newHistoryEntry = { timestamp: Timestamp.now(), action: `Notes updated.`, worker: "Manager" };
         await updateProductInFirestore(productId, { notes: newNotes, history: [...(product.history || []), newHistoryEntry] });
         showAlert("Notes saved successfully!", "Success");
     });
+    
     productCardElement.querySelector('.archive-product-btn')?.addEventListener('click', async () => {
         const confirmed = await showConfirm(`Are you sure you want to archive "${product.boatName || product.id}"?`);
         if (confirmed) {
@@ -598,6 +766,7 @@ function attachEventListenersToCard(productCardElement, productId) {
             });
         }
     });
+    
     productCardElement.querySelector('.reactivate-product-btn')?.addEventListener('click', async () => {
         const confirmed = await showConfirm(`Are you sure you want to reactivate "${product.boatName || product.id}"?`);
         if (confirmed) {
@@ -605,17 +774,21 @@ function attachEventListenersToCard(productCardElement, productId) {
             await updateProductInFirestore(productId, { systemStatus: 'active', history: [...(product.history || []), newHistoryEntry] });
         }
     });
+    
     productCardElement.querySelector('.toggle-priority-btn')?.addEventListener('click', async () => {
         const newPriority = !product.isHighPriority;
         const newHistoryEntry = { timestamp: Timestamp.now(), action: `Priority changed to ${newPriority ? 'High' : 'Normal'}.`, worker: "Manager" };
         await updateProductInFirestore(productId, { isHighPriority: newPriority, history: [...(product.history || []), newHistoryEntry] });
     });
+    
     productCardElement.querySelector('.product-qr-code-wrapper')?.addEventListener('click', (e) => {
         const qrId = e.currentTarget.dataset.qrId;
         const modal = document.getElementById('qrCodeModal');
         const container = document.getElementById('largeQrCodeContainer');
         const downloadBtn = document.getElementById('downloadQrBtn');
-        if (modal && container && downloadBtn) {
+        const printBtn = document.getElementById('printQrModalBtn');
+        
+        if (modal && container && downloadBtn && printBtn) {
             container.innerHTML = '';
             const qr = qrcode(4, 'L');
             qr.addData(qrId);
@@ -624,6 +797,7 @@ function attachEventListenersToCard(productCardElement, productId) {
             container.innerHTML = imgTag;
             
             const qrDataUrl = container.querySelector('img').src;
+            
             downloadBtn.onclick = () => {
                 const a = document.createElement('a');
                 a.href = qrDataUrl;
@@ -631,6 +805,62 @@ function attachEventListenersToCard(productCardElement, productId) {
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
+            };
+            
+            printBtn.onclick = () => {
+                const product = allProducts.find(p => p.qrId === qrId);
+                const productName = product ? product.boatName : 'Unknown Product';
+                
+                const printWindow = window.open('', '_blank');
+                if (printWindow) {
+                    printWindow.document.write(`
+                        <html>
+                            <head>
+                                <title>Print QR Code - ${qrId}</title>
+                                <style>
+                                    body { 
+                                        text-align: center; 
+                                        margin: 20px; 
+                                        font-family: Arial, sans-serif; 
+                                    }
+                                    img { 
+                                        width: 300px; 
+                                        height: 300px; 
+                                        margin: 20px 0;
+                                    }
+                                    .qr-id { 
+                                        font-size: 24px; 
+                                        font-weight: bold; 
+                                        margin: 10px 0;
+                                    }
+                                    .product-name { 
+                                        font-size: 18px; 
+                                        margin: 10px 0;
+                                    }
+                                    @media print {
+                                        body { margin: 0; }
+                                        img { width: 250px; height: 250px; }
+                                    }
+                                </style>
+                            </head>
+                            <body>
+                                <img src="${qrDataUrl}" alt="QR Code for ${qrId}">
+                                <div class="qr-id">${qrId}</div>
+                                <div class="product-name">${productName}</div>
+                            </body>
+                        </html>
+                    `);
+                    printWindow.document.close();
+                    
+                    printWindow.onload = function() {
+                        setTimeout(() => {
+                            printWindow.print();
+                            printWindow.close();
+                        }, 250);
+                    };
+                } else {
+                    showAlert("Popup blocked. Please allow popups for printing functionality.", "Print Error");
+                }
             };
             
             modal.style.display = 'flex';
@@ -646,7 +876,10 @@ function injectQrModal() {
                 <span class="close-button">&times;</span>
                 <h4>Task QR Code</h4>
                 <div id="largeQrCodeContainer"></div>
-                <button id="downloadQrBtn">Download QR</button>
+                <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+                    <button id="printQrModalBtn">Print QR Code</button>
+                    <button id="downloadQrBtn">Download QR</button>
+                </div>
             </div>
         </div>
     `;
@@ -706,59 +939,72 @@ function openTab(targetTabName) {
 
 function exportToCsv() {
     const headers = [
-        "Product ID (QR ID)",
-        "Product Name",
-        "Product Category",
-        "Product Registration Date",
-        "Date Completed",
-        "System Status",
-        "Priority Status",
-        "Total Lifespan (Days)",
-        "Total Active Work Time (HH:MM:SS)",
-        "Total Idle Time (HH:MM:SS)",
+        "WorkerName",
+        "ProductID",
+        "ProductName",
+        "ProductCategory",
+        "PriorityStatus",
+        "Date and Time for Start of task",
+        "Date and Time for End of task",
+        "Date and Time for Completed with worker",
+        "Date and Time for Completed with product ID",
+        "IdleTime",
         "Manager Notes"
     ];
 
     const rows = allProducts.map(product => {
-        const creationDate = product.history.length > 0 ? product.history[0].timestamp : null;
-        const completionEvent = product.history.find(h => h.action.includes("Task has been marked as Completed"));
-        const completionDate = completionEvent ? completionEvent.timestamp : null;
+        const findEvent = (actionSubstring) => product.history.find(h => h.action.toLowerCase().includes(actionSubstring.toLowerCase()));
 
-        let lifespanDays = 'N/A';
-        let totalIdleTimeMs = 0;
-        if (creationDate && completionDate) {
-            const lifespanMs = completionDate.getTime() - creationDate.getTime();
-            lifespanDays = (lifespanMs / (1000 * 60 * 60 * 24)).toFixed(2);
-            const activeTimeMs = calculateElapsedTime(product.history, 'archived');
-            totalIdleTimeMs = lifespanMs - activeTimeMs;
-        }
+        const workerName = getLastWorkerName(product);
+        const productId = product.qrId || 'N/A';
+        const productName = product.boatName || 'N/A';
+        const productCategory = product.category || 'N/A';
+        const priorityStatus = product.isHighPriority ? 'High' : 'Normal';
+
+        const creationEvent = findEvent('created');
+        const startDate = creationEvent ? creationEvent.timestamp?.toLocaleString() : 'N/A';
+
+        const completionEvent = findEvent('completed');
+        const endDate = completionEvent ? completionEvent.timestamp?.toLocaleString() : 'N/A';
         
-        const activeTimeStr = formatElapsedTime(calculateElapsedTime(product.history, product.systemStatus));
-        const idleTimeStr = formatElapsedTime(totalIdleTimeMs);
+        const completedWithWorkerDate = endDate; 
+        const completedWithProductIDDate = endDate; 
 
-        const notes = `"${(product.notes || '').replace(/"/g, '""')}"`;
+        let idleTimeStr = 'N/A';
+        if (creationEvent && completionEvent && creationEvent.timestamp && completionEvent.timestamp) {
+            const lifespanMs = completionEvent.timestamp.getTime() - creationEvent.timestamp.getTime();
+            const activeTimeMs = calculateElapsedTime(product.history, 'archived');
+            const totalIdleTimeMs = lifespanMs > activeTimeMs ? lifespanMs - activeTimeMs : 0;
+            idleTimeStr = formatElapsedTime(totalIdleTimeMs);
+        }
+
+        const managerNotes = product.notes || '';
 
         return [
-            product.qrId || 'N/A',
-            product.boatName || 'N/A',
-            product.category || 'N/A',
-            creationDate ? creationDate.toLocaleString() : 'N/A',
-            completionDate ? completionDate.toLocaleString() : 'N/A',
-            product.systemStatus || 'N/A',
-            product.isHighPriority ? 'High' : 'Normal',
-            lifespanDays,
-            activeTimeStr,
+            workerName,
+            productId,
+            productName,
+            productCategory,
+            priorityStatus,
+            startDate,
+            endDate,
+            completedWithWorkerDate,
+            completedWithProductIDDate,
             idleTimeStr,
-            notes
-        ].join(',');
+            managerNotes
+        ];
     });
 
-    const csvContent = [headers.join(','), ...rows].join('\n');
+    const csvContent = [
+        headers.join(','), 
+        ...rows.map(row => row.map(field => `"${String(field || '').replace(/"/g, '""')}"`).join(','))
+    ].join('\n');
+    
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
     link.setAttribute("href", url);
-    link.setAttribute("download", "task_export.csv");
+    link.setAttribute("download", "logistics_export.csv");
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
@@ -804,14 +1050,17 @@ function setupApp() {
     const qrPreview = document.getElementById("qrPreview");
     const qrCodeContainer = document.getElementById("qrCodeContainer");
     const qrIdText = document.getElementById("qrIdText");
-    const printQrBtn = document.getElementById("printQrBtn");
-
+    
     createTaskBtn.onclick = function() {
         taskForm.reset();
         taskForm.style.display = "block";
         qrPreview.style.display = "none";
         document.getElementById("modalTitle").textContent = "Create New Task";
         modal.style.display = "block";
+        const printButton = document.getElementById('printQrBtn');
+        if (printButton) {
+            printButton.style.display = 'inline-block'; // Show it again when creating a new task
+        }
     };
     closeBtn.onclick = function() { modal.style.display = "none"; };
     window.onclick = function(event) { if (event.target == modal) { modal.style.display = "none"; } };
@@ -824,12 +1073,7 @@ function setupApp() {
         const qrId = `WWT-${Date.now()}`;
         
         const newTask = { 
-            boatName, 
-            category, 
-            notes, 
-            qrId, 
-            systemStatus: "active", 
-            isHighPriority: false, 
+            boatName, category, notes, qrId, systemStatus: "active", isHighPriority: false, 
             lastUpdatedAt: serverTimestamp(), 
             history: [{ action: "Task Created by Manager", timestamp: Timestamp.now(), worker: "Manager" }],
             stages: productionStages,
@@ -853,53 +1097,12 @@ function setupApp() {
             qr.make();
             qrCodeContainer.innerHTML = qr.createImgTag(5);
             qrIdText.textContent = qrId;
+            
+            const printButton = document.getElementById('printQrBtn');
+            if (printButton) {
+                printButton.style.display = 'none';
+            }
         }
-    });
-    
-    printQrBtn.addEventListener('click', () => {
-        const qrCodeImage = qrCodeContainer.querySelector('img');
-        const qrId = qrIdText.textContent;
-
-        if (!qrCodeImage || !qrId) {
-            showAlert("QR Code data not found. Please create a task first.", "Error");
-            return;
-        }
-
-        const qrCodeDataUrl = qrCodeImage.src;
-
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'absolute';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = '0';
-        document.body.appendChild(iframe);
-
-        const printDocument = iframe.contentWindow.document;
-        printDocument.open();
-        printDocument.write(`
-            <html>
-                <head>
-                    <title>Print QR Code</title>
-                    <style>
-                        body { text-align: center; margin-top: 50px; }
-                        img { width: 250px; height: 250px; }
-                        p { font-family: sans-serif; font-size: 16px; }
-                    </style>
-                </head>
-                <body>
-                    <img src="${qrCodeDataUrl}">
-                    <p>${qrId}</p>
-                </body>
-            </html>
-        `);
-        printDocument.close();
-
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-
-        setTimeout(() => {
-            document.body.removeChild(iframe);
-        }, 1000);
     });
     
     if (timerInterval) clearInterval(timerInterval);

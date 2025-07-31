@@ -1,1 +1,22 @@
+﻿# Dependencies
 node_modules/
+
+# Build output
+dist/
+build/
+release/
+
+# Logs
+*.log
+firebase-debug.log
+firebase-debug.*.log
+pglite-debug.log
+
+# Local Environment files
+*.local
+.env
+*.backup
+
+# OS & Editor specific
+.DS_Store
+.vscode/

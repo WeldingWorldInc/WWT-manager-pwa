@@ -37,8 +37,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "installerSidebar": "assets/installerSidebar.bmp"
+      "allowToChangeInstallationDirectory": true
+
     },
     "mac": {
       "icon": "assets/icon.png",
