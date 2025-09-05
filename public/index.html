@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#333333">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self'; 
+        img-src 'self' data:; 
+        script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net; 
+        style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; 
+        font-src 'self' https://cdnjs.cloudflare.com;
+        connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com;
+    ">
+
+    <title>WWT Manager Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Manufacturing Task Manager</h1>
+            <div class="controls">
+                <button id="createNewTaskBtn" class="primary-action">Create New Task</button>
+                <button id="createCompanyTaskBtn" class="primary-action">Company New Task</button>
+                <button id="generateReportBtn">Generate Report</button>
+                <button id="darkModeToggle">Toggle Dark Mode</button>
+                <button id="exportCsvButton">Export CSV</button>
+            </div>
+        </header>
+
+        <main>
+            <div id="dashboardStats" class="dashboard-stats"></div>
+            <div class="tabs">
+                <button class="tab-button active" data-tab-target="Dashboard">Dashboard</button>
+                <button class="tab-button" data-tab-target="Analytics">Analytics</button>
+                <button class="tab-button" data-tab-target="Completed">Completed</button>
+            </div>
+
+            <div id="Dashboard" class="tab-content active">
+                <div class="filter-search-controls">
+                    <input type="text" id="searchInput" placeholder="Search by Boat Name or QR ID...">
+                    <select id="categoryFilter">
+                        <option value="">All Categories</option>
+                        <option value="Tanks">Tanks</option>
+                        <option value="Brackets">Brackets</option>
+                        <option value="Leaning Post">Leaning Post</option>
+                    </select>
+                    <button id="applyFiltersButton">Apply</button>
+                </div>
+                <div id="allProductsView" class="product-grid"></div>
+            </div>
+
+            <div id="Analytics" class="tab-content">
+                <div id="advancedStats" class="advanced-stats-grid">
+                    </div>
+                <div class="charts-grid">
+                    <div class="chart-container"><canvas id="tasksPerStageChart"></canvas></div>
+                    <div class="chart-container"><canvas id="tasksPerWorkerChart"></canvas></div>
+                    <div class="chart-container"><canvas id="tasksByCategoryChart"></canvas></div>
+                    <div class="chart-container"><canvas id="completionTrendChart"></canvas></div>
+                    <div class="chart-container"><canvas id="durationVsPausesScatter"></canvas></div>
+                    <div class="chart-container"><canvas id="avgCompletionTimeChart"></canvas></div>
+                    <div class="chart-container"><canvas id="avgTimeInStageChart"></canvas></div>
+                </div>
+            </div>
+
+            <div id="Completed" class="tab-content">
+                <div class="filter-search-controls">
+                    <input type="text" id="completedSearchInput" placeholder="Search Completed...">
+                     <select id="completedCategoryFilter">
+                        <option value="">All Categories</option>
+                        <option value="Tanks">Tanks</option>
+                        <option value="Brackets">Brackets</option>
+                        <option value="Leaning Post">Leaning Post</option>
+                    </select>
+                    <button id="applyCompletedFiltersButton">Apply</button>
+                </div>
+                <div id="completedProductGrid" class="product-grid"></div>
+                <div id="completedPagination" class="pagination-controls"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="authStatus">
+        <span id="authUserId">UserID: Not Signed In</span>
+    </div>
+
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <h2 id="modalTitle">Create New Task</h2>
+            <form id="taskForm">
+                <div class="form-group">
+                    <label for="boatName">Boat Name / Description:</label>
+                    <input type="text" id="boatName" name="boatName" required>
+                </div>
+                <div class="form-group">
+                    <label for="category">Category:</label>
+                    <select id="category" name="category" required>
+                        <option value="">--Please choose an option--</option>
+                        <option value="Tanks">Tanks</option>
+                        <option value="Brackets">Brackets</option>
+                        <option value="Leaning Post">Leaning Post</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="notes">Initial Notes (Optional):</label>
+                    <textarea id="notes" name="notes" rows="3"></textarea>
+                </div>
+                <button type="submit" class="primary-action">Save and Generate QR Code</button>
+            </form>
+            
+            <div id="qrPreview" style="display:none; text-align: center; margin-top: 20px;">
+                <div id="qrCodeContainer" style="padding: 10px; background: white; max-width: 200px; margin: auto;"></div>
+                <p>QR ID: <strong id="qrIdText"></strong></p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="companyTaskModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <h2>Create Company Task(s)</h2>
+            <form id="companyTaskForm">
+                <div class="form-group">
+                    <label for="productTemplateSelect">Load from Template:</label>
+                    <select id="productTemplateSelect">
+                        <option value="">--Select a Template--</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="companyName">Company Name:</label>
+                    <input type="text" id="companyName" name="companyName" required>
+                </div>
+                <div class="form-group">
+                    <label for="productName">Product Name:</label>
+                    <input type="text" id="productName" name="productName" required>
+                </div>
+                <div class="form-group">
+                    <label for="purchaseOrder">Purchase Order:</label>
+                    <input type="text" id="purchaseOrder" name="purchaseOrder">
+                </div>
+                <div class="form-group">
+                    <label for="gallonFixed">Gallons (if applicable):</label>
+                    <input type="text" id="gallonFixed" name="gallonFixed">
+                </div>
+                <div class="form-group">
+                    <label for="quantity">Quantity:</label>
+                    <input type="number" id="quantity" name="quantity" min="1" value="1" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="saveTemplateBtn">Save as Template</button>
+                    <button type="button" id="deleteTemplateBtn" class="danger-action" style="display:none;">Delete Template</button>
+                    <button type="submit" class="primary-action">Create Tasks</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <h2>Generate Completion Report</h2>
+            <form id="reportForm">
+                <div class="form-group">
+                    <label for="startDate">Start Date:</label>
+                    <input type="date" id="startDate" name="startDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="endDate">End Date:</label>
+                    <input type="date" id="endDate" name="endDate" required>
+                </div>
+                <button type="submit" class="primary-action">Generate</button>
+            </form>
+            <div id="reportContent" style="margin-top: 20px;"></div>
+            <button id="printReportBtn" style="display:none; margin-top: 15px;">Print Report</button>
+        </div>
+    </div>
+
+    <script src="renderer.js" type="module"></script>
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js');
+        });
+      }
+    </script>
+</body>
+</html>

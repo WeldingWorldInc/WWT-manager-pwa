@@ -26,23 +26,27 @@
   "build": {
     "appId": "com.wwt.managerapp",
     "productName": "WWT Manager",
+    "icon": "build/icon.png",
     "files": [
       "**/*",
       "!functions/",
       "!*.{md,log,map}"
     ],
     "win": {
-      "icon": "assets/icon.ico",
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "installerHeaderIcon": "build/installerHeaderIcon.bmp"
     },
     "mac": {
-      "icon": "assets/icon.png",
-      "target": "dmg"
+      "target": "dmg",
+      "icon": "build/icon.png"
     },
     "publish": {
       "provider": "github",

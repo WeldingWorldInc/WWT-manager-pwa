@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "worker-manager-communication"
-  }
+  },
+  "targets": {
+    "worker-manager-communication": {
+      "hosting": {
+        "manager": [
+          "wwt-manager-view"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }
