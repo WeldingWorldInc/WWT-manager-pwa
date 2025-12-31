@@ -20,3 +20,7 @@ pglite-debug.log
 # OS & Editor specific
 .DS_Store
 .vscode/
+
+
+
+.firebase/

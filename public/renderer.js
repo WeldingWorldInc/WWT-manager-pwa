@@ -331,6 +331,23 @@ function injectAppStyles() {
             margin-right: 15px;
             font-weight: bold;
         }
+
+        /* --- MODIFIED: Drag and Drop Animation Styles --- */
+        .sortable-ghost {
+            opacity: 0.4;
+            background-color: #c8ebfb;
+            border: 2px dashed #3b82f6;
+        }
+        .sortable-drag-original {
+            opacity: 0.5; /* Fade out the original item */
+        }
+        .sortable-fallback {
+            opacity: 1 !important;
+            cursor: grabbing;
+            z-index: 9999;
+            transform: scale(1.05); /* Give it a "lifted" effect */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
     `;
     const styleElement = document.createElement('style');
     styleElement.id = styleId;
@@ -930,6 +947,18 @@ function renderProductGrid(productsToRender, gridId) {
 }
 
 function createProductCard(product) {
+    // --- MODIFIED: START - Find Proof Image URL ---
+    // 1. Find the Proof Image URL from the history array to display above QR
+    let proofImgUrl = null;
+    if (product.history && Array.isArray(product.history)) {
+        // Look for the most recent entry that has a proofImage
+        const proofEntry = product.history.find(entry => entry.proofImage);
+        if (proofEntry) {
+            proofImgUrl = proofEntry.proofImage;
+        }
+    }
+    // --- MODIFIED: END ---
+
     let cardClass = "product-card";
 
     const categoryLower = product.category ? product.category.toLowerCase() : '';
@@ -972,7 +1001,20 @@ function createProductCard(product) {
         </div>
     `;
 
+    // --- MODIFIED: START - Insert Thumbnail ABOVE QR ID ---
+    const proofThumbnailHtml = proofImgUrl ? `
+        <div style="margin: 10px 0; text-align: center;">
+            <div style="font-size: 12px; color: #22c55e; font-weight: bold; margin-bottom: 4px;">Proof of Completion:</div>
+            <a href="${proofImgUrl}" target="_blank">
+                <img src="${proofImgUrl}" alt="Proof" 
+                     style="max-width: 100px; max-height: 100px; border-radius: 8px; border: 2px solid #22c55e; cursor: pointer;">
+            </a>
+        </div>
+    ` : '';
+    // --- MODIFIED: END ---
+
     const qrIdHtml = `
+        ${proofThumbnailHtml}
         <div class="qr-id-container">
             <strong>QR ID:</strong>
             <textarea
@@ -1059,7 +1101,27 @@ function createProductCard(product) {
                 const stageDuration = calculateElapsedTime(stageHistorySlice, 'paused');
                 actionText += ` (Duration: ${formatElapsedTime(stageDuration)})`;
             }
-            return `<div class="history-entry"><span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span><span class="action">${actionText}</span></div>`;
+
+            // --- MODIFIED: START - Display Thumbnail in History Log ---
+            let proofImageHtml = '';
+            if (entry.proofImage) {
+                // Changed from text link to small thumbnail image
+                proofImageHtml = `
+                <div style="margin-top: 5px;">
+                    <a href="${entry.proofImage}" target="_blank">
+                        <img src="${entry.proofImage}" 
+                             style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #ccc;" 
+                             alt="Proof Thumbnail">
+                    </a>
+                </div>`;
+            }
+            // --- MODIFIED: END ---
+
+            return `<div class="history-entry">
+                        <span class="timestamp">${entry.timestamp ? entry.timestamp.toLocaleString() : 'Just now'}</span>
+                        <span class="action">${actionText}</span>
+                        ${proofImageHtml}
+                    </div>`;
         });
         historyLogHtml = `<div class="product-history-log"><h5>History Log</h5><div class="history-log-container">${processedHistory.reverse().join('')}</div></div>`;
     }

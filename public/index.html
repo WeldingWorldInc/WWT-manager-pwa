@@ -10,7 +10,7 @@
 
     <meta http-equiv="Content-Security-Policy" content="
         default-src 'self'; 
-        img-src 'self' data:; 
+        img-src 'self' data: https://firebasestorage.googleapis.com; 
         script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net; 
         style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; 
         font-src 'self' https://cdnjs.cloudflare.com;
@@ -79,7 +79,7 @@
             <div id="Completed" class="tab-content">
                 <div class="filter-search-controls">
                     <input type="text" id="completedSearchInput" placeholder="Search Completed...">
-                     <select id="completedCategoryFilter">
+                      <select id="completedCategoryFilter">
                         <option value="">All Categories</option>
                         <option value="Tanks">Tanks</option>
                         <option value="Brackets">Brackets</option>
